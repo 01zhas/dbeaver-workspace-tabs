@@ -1,0 +1,12 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    id: versions
+    attributes: {label: DBeaver and plug-in versions, placeholder: "DBeaver 26.2.4, Workspace Tabs 1.0.0"}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps and expected/actual result, description: Do not paste confidential SQL.}
+    validations: {required: true}

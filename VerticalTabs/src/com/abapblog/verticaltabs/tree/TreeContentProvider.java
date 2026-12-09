@@ -345,21 +345,35 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 	private void selectTabInTreeViewer(IEditorReference er) {
 		if (store.getBoolean(PreferenceConstants.SELECT_ACTIVE_TAB_IN_TREE) == true) {
 			try {
-				TabNode activatedNode = nodesFactory.getTabNode(er);
-				treeViewer.expandToLevel(activatedNode, 0);
-				treeViewer.setSelection(new StructuredSelection(activatedNode));
+				select(nodesFactory.getTabNode(er));
 			} catch (PartInitException e) {
 				e.printStackTrace();
 			}
 		}
 	}
 
+	/** Fast path: the row exists and is already selected, or can be selected directly, without re-sorting the siblings. */
+	private static void select(TabNode node) {
+		org.eclipse.swt.widgets.Tree tree = treeViewer.getTree();
+		org.eclipse.swt.widgets.Widget w = treeViewer.testFindItem(node);
+		if (w instanceof org.eclipse.swt.widgets.TreeItem item && !item.isDisposed()) {
+			org.eclipse.swt.widgets.TreeItem[] sel = tree.getSelection();
+			if (sel.length == 1 && sel[0] == item) {
+				return;
+			}
+			tree.setSelection(item);
+			tree.showItem(item);
+			return;
+		}
+		treeViewer.expandToLevel(node, 0);
+		treeViewer.setSelection(new StructuredSelection(node));
+	}
+
 	private static void selectTabInTreeViewer() {
 		if (tabNodeToSelect == null)
 			return;
 		if (store.getBoolean(PreferenceConstants.SELECT_ACTIVE_TAB_IN_TREE) == true) {
-			treeViewer.expandToLevel(tabNodeToSelect, 0);
-			treeViewer.setSelection(new StructuredSelection(tabNodeToSelect));
+			select(tabNodeToSelect);
 		}
 	}
 

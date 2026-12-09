@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <rect width="1280" height="640" fill="#0f172a"/>
+  <g transform="translate(96,200) scale(2.2)">
+    <rect width="128" height="128" rx="24" fill="#111c33" stroke="#1e3a5f"/>
+    <path d="M24 40h28l8 10h44v48H24z" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M40 68h48M40 82h32" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <text x="420" y="290" font-family="Helvetica, Arial, sans-serif" font-size="76" font-weight="700" fill="#f1f5f9">Workspace Tabs</text>
+  <text x="424" y="352" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#94a3b8">Folders, inline rename, SQL hover preview</text>
+  <text x="424" y="398" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#94a3b8">and instant search for your open DBeaver editors</text>
+  <text x="424" y="470" font-family="Menlo, monospace" font-size="26" fill="#38bdf8">for DBeaver · fork of Vertical Tabs · MIT</text>
+</svg>

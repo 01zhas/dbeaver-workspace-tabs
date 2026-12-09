@@ -23,6 +23,7 @@ mkdir -p "$WS/General/.dbeaver" "$WS/General/Scripts" "$WS/.metadata/.config" "$
 printf '%s\n' eclipse.preferences.version=1 sample.database.canceled=true ui.show.tip.of.the.day.on.startup=false \
   tipOfTheDayInitializer.notFirstRun=true ui.auto.update.check=false >"$settings/org.jkiss.dbeaver.core.prefs"
 cp "$settings/org.jkiss.dbeaver.core.prefs" "$settings/org.jkiss.dbeaver.ui.app.standalone.prefs"
+printf '%s\n' eclipse.preferences.version=1 REUSE_OPEN_EDITORS_BOOLEAN=false >"$settings/org.eclipse.ui.workbench.prefs"
 python3 -I - "$WS/General" <<'PY'
 import json, sys
 p = sys.argv[1]

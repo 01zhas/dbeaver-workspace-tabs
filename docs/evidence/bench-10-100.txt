@@ -1,0 +1,30 @@
+# phase bench  OpenJDK 64-Bit Server VM Linux aarch64
+metric size=10 openAllMs=677 heapUsedMB=104
+PASS bench 10: open editors (1181 ms)
+metric size=10 activation samples=30 p50=0.16ms p95=0.34ms p99=0.44ms max=0.44ms
+PASS bench 10: tab activation overhead (1560 ms)
+info treeUpdate moved=10 known=10 samples=30
+metric size=10 treeUpdate samples=30 p50=5.02ms p95=6.74ms p99=8.38ms max=8.38ms
+PASS bench 10: tree update (move 20 tabs into a folder, 30 times) (4937 ms)
+metric size=10 search samples=41 p50=1.66ms p95=3.89ms p99=10.63ms max=10.63ms
+PASS bench 10: search after debounce (13538 ms)
+info hover shown=8 rows=10
+metric size=10 hoverRender samples=8 p50=15.30ms p95=25.50ms p99=25.50ms max=25.50ms
+PASS bench 10: hover preview render (15767 ms)
+metric size=10 heapAfterCloseMB=54
+PASS bench 10: memory after closing everything (1349 ms)
+metric size=100 openAllMs=7992 heapUsedMB=126
+PASS bench 100: open editors (8399 ms)
+metric size=100 activation samples=300 p50=0.25ms p95=0.43ms p99=0.51ms max=0.69ms
+PASS bench 100: tab activation overhead (52451 ms)
+info treeUpdate moved=20 known=20 samples=30
+metric size=100 treeUpdate samples=30 p50=3.61ms p95=5.98ms p99=21.54ms max=21.54ms
+PASS bench 100: tree update (move 20 tabs into a folder, 30 times) (7588 ms)
+metric size=100 search samples=41 p50=9.12ms p95=21.02ms p99=50.64ms max=50.64ms
+PASS bench 100: search after debounce (13630 ms)
+info hover shown=21 rows=100
+metric size=100 hoverRender samples=21 p50=11.91ms p95=24.28ms p99=27.88ms max=27.88ms
+PASS bench 100: hover preview render (51054 ms)
+metric size=100 heapAfterCloseMB=119
+PASS bench 100: memory after closing everything (12565 ms)
+# DONE failures=0

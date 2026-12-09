@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Workspace Tabs">
+  <rect width="128" height="128" rx="24" fill="#0f172a"/>
+  <path d="M24 40h28l8 10h44v48H24z" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M40 68h48M40 82h32" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
+</svg>

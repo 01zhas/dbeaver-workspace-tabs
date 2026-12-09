@@ -249,6 +249,7 @@ public class VTView extends ViewPart {
 		GridData data = new GridData(GridData.FILL, GridData.FILL, true, true);
 		viewer.getControl().setLayoutData(data);
 		try {
+			viewer.setUseHashlookup(true); // O(1) element -> item lookup (selection of the active tab at 500 editors)
 			viewer.setInput(getViewSite());
 		} catch (Exception e) {
 			e.printStackTrace();

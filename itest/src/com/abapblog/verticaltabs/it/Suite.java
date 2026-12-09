@@ -268,6 +268,32 @@ final class Suite {
 		return b.append("]").toString();
 	}
 
+	/** Screenshot of the whole display for documentation (never contains real data: synthetic scripts only). */
+	private void shot(String name) {
+		try { // a real X11 capture also shows separate top-level windows such as the hover popup
+			pump(300);
+			Process pr = new ProcessBuilder("scrot", "-o", out.resolve("shot-" + name + ".png").toString()).inheritIO().start();
+			if (pr.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && pr.exitValue() == 0) {
+				return;
+			}
+		} catch (Exception e) {
+			// fall back to an in-process copy below
+		}
+		try {
+			org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(display);
+			org.eclipse.swt.graphics.Rectangle b = display.getBounds();
+			org.eclipse.swt.graphics.Image img = new org.eclipse.swt.graphics.Image(display, b.width, b.height);
+			gc.copyArea(img, 0, 0);
+			gc.dispose();
+			org.eclipse.swt.graphics.ImageLoader l = new org.eclipse.swt.graphics.ImageLoader();
+			l.data = new org.eclipse.swt.graphics.ImageData[] { img.getImageData() };
+			l.save(out.resolve("shot-" + name + ".png").toString(), SWT.IMAGE_PNG);
+			img.dispose();
+		} catch (RuntimeException e) {
+			log("info screenshot failed " + name);
+		}
+	}
+
 	private void ensureView() throws Exception {
 		page.showView(VTView.ID);
 		check(waitFor(() -> VTView.getFilteredTree() != null, 5000), "view not created");
@@ -324,6 +350,13 @@ final class Suite {
 			settle();
 			viewer().expandAll();
 			settle();
+			pump(500);
+			var vref = page.findViewReference(VTView.ID);
+			page.setPartState(vref, org.eclipse.ui.IWorkbenchPage.STATE_MAXIMIZED);
+			pump(800);
+			shot("folders");
+			page.setPartState(vref, org.eclipse.ui.IWorkbenchPage.STATE_RESTORED);
+			pump(500);
 			TreeItem reports = rowStartingWith("Reports");
 			check(reports != null && reports.getText(0).contains("(3)"), "Reports counter wrong: " + (reports == null ? "none" : reports.getText(0)));
 			TreeItem monthly = rowStartingWith("Monthly");
@@ -477,6 +510,7 @@ final class Suite {
 		test("hover preview: shows unsaved SQL, never activates or connects", () -> {
 			IEditorPart active = page.getActiveEditor();
 			TabNode n = node(key(files.get(0)));
+			var vr = page.findViewReference(VTView.ID);
 			viewer().expandAll();
 			settle();
 			TreeItem item = rowStartingWith("it_a_renamed");
@@ -494,9 +528,27 @@ final class Suite {
 			boolean connectedAfter = conn != null && ((org.jkiss.dbeaver.model.DBPDataSourceContainer) conn).isConnected();
 			check(connected == connectedAfter && !connectedAfter, "hover caused a database connection");
 			tree().forceFocus();
-			pump(150);
+			pump(250);
+			log("info before-esc showing=" + SqlPreview.isShowing() + " treeFocus=" + tree().isFocusControl() + " active=" + display.getFocusControl());
 			key(SWT.ESC, (char) 27);
 			check(waitFor(() -> !SqlPreview.isShowing(), 2000), "Escape did not hide the preview");
+			// documentation screenshot: maximise the view, hover again, capture the real X11 screen, then leave
+			page.setPartState(vr, org.eclipse.ui.IWorkbenchPage.STATE_MAXIMIZED);
+			pump(700);
+			viewer().expandAll();
+			settle();
+			TreeItem item2 = rowStartingWith("it_a_renamed");
+			p = tree().toDisplay(item2.getBounds(0).x + 40, item2.getBounds(0).y + item2.getBounds(0).height / 2);
+			move(p.x - 30, p.y + 80);
+			pump(150);
+			move(p.x - 30, p.y);
+			move(p.x, p.y);
+			if (waitFor(SqlPreview::isShowing, 3000)) {
+				shot("hover");
+			}
+			SqlPreview.hide();
+			page.setPartState(vr, org.eclipse.ui.IWorkbenchPage.STATE_RESTORED);
+			pump(400);
 		});
 
 		test("search: SQL text of a script in a collapsed folder; clearing restores expansion", () -> {
@@ -509,6 +561,13 @@ final class Suite {
 			int before = rows().size();
 			var ft = VTView.getFilteredTree();
 			ft.getFilterControl().setText("orders_it_d");
+			pump(900);
+			var vs = page.findViewReference(VTView.ID);
+			page.setPartState(vs, org.eclipse.ui.IWorkbenchPage.STATE_MAXIMIZED);
+			pump(600);
+			shot("search");
+			page.setPartState(vs, org.eclipse.ui.IWorkbenchPage.STATE_RESTORED);
+			pump(400);
 			check(waitFor(() -> rowStartingWith("it_d") != null && rowStartingWith("it_e") == null, 4000),
 					"filter result wrong (want only it_d); rows=" + dump() + " query=" + ws().query());
 			TreeItem hit = rowStartingWith("it_d");
@@ -723,7 +782,7 @@ final class Suite {
 			}
 			open[0] = (System.nanoTime() - t0) / 1_000_000;
 			settle();
-			check(waitFor(() -> TreeContentProvider.getNodesFactory().getTabNodes().size() >= n, 30000), "tabs missing: " + TreeContentProvider.getNodesFactory().getTabNodes().size());
+			check(waitFor(() -> TreeContentProvider.getNodesFactory().getTabNodes().size() >= n, 30000), "tabs missing: " + TreeContentProvider.getNodesFactory().getTabNodes().size() + " editors=" + page.getEditorReferences().length + " opened=" + eds.size());
 			log(String.format("metric size=%d openAllMs=%d heapUsedMB=%d", n, open[0], (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20));
 		});
 		test("bench " + n + ": tab activation overhead", () -> {
@@ -742,11 +801,19 @@ final class Suite {
 			for (int i = 0; i < Math.min(20, files.size()); i++) {
 				some.add(Item.tab(key(files.get(i))));
 			}
+			ensureView();
+			viewer().expandAll();
+			settle();
+			pump(Math.max(2000, n * 20)); // let DBeaver's own queued UI work from opening n editors drain first
 			Metrics.reset();
 			for (int i = 0; i < 30; i++) {
+				int before = Metrics.count("treeUpdate");
 				model().move(some, i % 2 == 0 ? f1 : f2, -1);
-				pump(120);
+				waitFor(() -> Metrics.count("treeUpdate") > before, 30000);
+				pump(50);
 			}
+			log("info treeUpdate moved=" + some.size() + " known=" + some.stream().filter(x -> model().tab(x.id()) != null).count()
+					+ " samples=" + Metrics.count("treeUpdate"));
 			report("treeUpdate", n);
 			model().deleteFolder(f1);
 			model().deleteFolder(f2);
@@ -758,8 +825,10 @@ final class Suite {
 			String[] qs = { "needle_bench", "table_y", "bench_" + n + "_1", "zz_none", "schema_x.table_y where z = 5" };
 			for (int rep = 0; rep < 8; rep++) {
 				for (String q : qs) {
+					int before = Metrics.count("search");
 					ft.getFilterControl().setText(q);
-					pump(450);
+					waitFor(() -> Metrics.count("search") > before, 15000);
+					pump(100);
 				}
 			}
 			ft.getFilterControl().setText("");
@@ -767,21 +836,34 @@ final class Suite {
 			report("search", n);
 		});
 		test("bench " + n + ": hover preview render", () -> {
+			ensureView();
+			pump(Math.max(1000, n * 10));
 			Metrics.reset();
 			viewer().expandAll();
 			settle();
 			List<TreeItem> r = rows();
+			int shown = 0;
 			for (int i = 0; i < Math.min(30, r.size()); i++) {
 				TreeItem it = r.get(i);
 				if (!(it.getData() instanceof TabNode)) {
 					continue;
 				}
+				tree().showItem(it);
+				pump(50);
 				Point p = tree().toDisplay(it.getBounds(0).x + 40, it.getBounds(0).y + 6);
+				Point away = tree().toDisplay(it.getBounds(0).x + 40, tree().getBounds().height - 2);
+				move(away.x, away.y);
+				pump(80);
 				move(p.x - 20, p.y);
 				move(p.x, p.y);
-				waitFor(SqlPreview::isShowing, 1500);
+				if (waitFor(SqlPreview::isShowing, 2500)) {
+					shown++;
+				}
+				tree().forceFocus();
 				key(SWT.ESC, (char) 27);
+				pump(60);
 			}
+			log("info hover shown=" + shown + " rows=" + r.size());
 			report("hoverRender", n);
 		});
 		test("bench " + n + ": memory after closing everything", () -> {
