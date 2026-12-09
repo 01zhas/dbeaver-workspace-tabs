@@ -28,6 +28,28 @@ public class Icons {
 		}
 	}
 
+	/** Folder icon tinted with "#RRGGBB"; created once per colour, owned (and disposed) by the registry. */
+	public static Image getColoredFolder(String hex) {
+		String key = "folder:" + hex;
+		Image img = registry.get(key);
+		if (img == null) {
+			org.eclipse.swt.widgets.Display d = org.eclipse.swt.widgets.Display.getDefault();
+			org.eclipse.swt.graphics.Color c = new org.eclipse.swt.graphics.Color(d, Integer.parseInt(hex.substring(1, 3), 16),
+					Integer.parseInt(hex.substring(3, 5), 16), Integer.parseInt(hex.substring(5, 7), 16));
+			img = new Image(d, 16, 16);
+			org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(img);
+			gc.setAdvanced(true);
+			gc.setAntialias(org.eclipse.swt.SWT.ON);
+			gc.setBackground(c);
+			gc.fillRoundRectangle(1, 3, 14, 11, 3, 3);
+			gc.fillRoundRectangle(1, 1, 7, 5, 2, 2);
+			gc.dispose();
+			c.dispose();
+			registry.put(key, img);
+		}
+		return img;
+	}
+
 	private boolean isRegistryEmpty() {
 		return registry.get(ICON_PROJECT) == null;
 	}

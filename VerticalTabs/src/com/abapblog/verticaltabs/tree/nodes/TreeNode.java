@@ -41,6 +41,11 @@ public abstract class TreeNode implements IAdaptable, ITreeNode {
 		child.setParent(this);
 	}
 
+	/** Drops all children without touching their parent pointers (used when the structure is rebuilt). */
+	public void clearChildren() {
+		children.clear();
+	}
+
 	@Override
 	public void removeChild(ITreeNode child) {
 		children.remove(child);

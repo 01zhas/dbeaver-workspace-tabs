@@ -16,6 +16,8 @@ public final class EditorKey {
 	public static final String FILE = "file:";
 	public static final String URI = "uri:";
 	public static final String MEM = "mem:";
+	/** Suffix of the clone of a split editor: a view of the same file, not an identity of its own. */
+	public static final String SPLIT = "#split";
 
 	private EditorKey() {
 	}
@@ -37,6 +39,6 @@ public final class EditorKey {
 
 	/** Keys that mean the same thing after a restart. */
 	public static boolean isPersistent(String key) {
-		return !key.startsWith(MEM);
+		return !key.startsWith(MEM) && !key.endsWith(SPLIT);
 	}
 }

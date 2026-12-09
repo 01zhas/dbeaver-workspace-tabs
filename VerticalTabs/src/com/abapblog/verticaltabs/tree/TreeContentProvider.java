@@ -4,10 +4,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map.Entry;
-import java.util.concurrent.TimeUnit;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
-import org.eclipse.core.runtime.ICoreRunnable;
-import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.viewers.ITreeContentProvider;
 import org.eclipse.jface.viewers.StructuredSelection;
@@ -39,13 +38,14 @@ import com.abapblog.verticaltabs.tree.nodes.SplittedEditorTabNotAllowedException
 import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.tree.nodes.TreeNode;
 import com.abapblog.verticaltabs.views.VTView;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
 public class TreeContentProvider implements ITreeContentProvider, IPartListener2, IWorkbenchListener {
 	private static RootNode invisibleRoot;
 	private static RootNode projectsRoot;
 	private static RootNode manualRoot;
 	private static List<Object> expandedProjects = new ArrayList<>();
-	private static List<Object> expandedGroups = new ArrayList<>();
 	private static TreeViewer treeViewer;
 	private static NodesFactory nodesFactory;
 	private static TreeContentProvider contentProvider;
@@ -77,25 +77,33 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 
 	}
 
+	/** While true (search auto-expansion, programmatic restore) expand events must not overwrite the user's saved state. */
+	private static boolean trackExpansion = true;
+
+	public static void setTrackExpansion(boolean track) {
+		trackExpansion = track;
+	}
+
 	private static void addExpandCollapseListeners(TreeViewer treeViewer) {
-		treeViewer.getTree().addListener(SWT.Expand, event -> {
-			final TreeItem item = (TreeItem) event.item;
-			ITreeNode treeNode = (ITreeNode) item.getData();
-			if (treeNode instanceof GroupNode)
-				getExpandedGroups().add(treeNode);
-			if (treeNode instanceof ProjectNode)
+		treeViewer.getTree().addListener(SWT.Expand, event -> trackExpanded(event.item, true));
+		treeViewer.getTree().addListener(SWT.Collapse, event -> trackExpanded(event.item, false));
+	}
+
+	private static void trackExpanded(org.eclipse.swt.widgets.Widget item, boolean expanded) {
+		if (!trackExpansion) {
+			return;
+		}
+		ITreeNode treeNode = (ITreeNode) item.getData();
+		if (treeNode instanceof GroupNode g) {
+			WorkspaceService.get().model().setExpanded(g.getFolderId(), expanded);
+			WorkspaceService.get().requestSave();
+		} else if (treeNode instanceof ProjectNode) {
+			if (expanded) {
 				expandedProjects.add(treeNode);
-
-		});
-		treeViewer.getTree().addListener(SWT.Collapse, event -> {
-			final TreeItem item = (TreeItem) event.item;
-			ITreeNode treeNode = (ITreeNode) item.getData();
-			if (treeNode instanceof GroupNode)
-				getExpandedGroups().remove(treeNode);
-			if (treeNode instanceof ProjectNode)
+			} else {
 				expandedProjects.remove(treeNode);
-
-		});
+			}
+		}
 	}
 
 	private void createPartListener() {
@@ -120,10 +128,31 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 
 	@Override
 	public Object getParent(Object child) {
+		if (child instanceof TabNode t) {
+			// A tab is shown in exactly one place per grouping mode: ask the structure, not a shared pointer.
+			if (invisibleRoot == projectsRoot) {
+				return nodesFactory.getProjectNodes().get(t.getProject());
+			}
+			WorkspaceModel.TabInfo info = WorkspaceService.get().model().tab(t.getKey());
+			return containerNode(info == null ? WorkspaceModel.ROOT : info.container());
+		}
+		if (child instanceof GroupNode g) {
+			WorkspaceModel.Folder f = WorkspaceService.get().model().folder(g.getFolderId());
+			return f == null ? null : containerNode(f.parent());
+		}
 		if (child instanceof ITreeNode) {
 			return ((ITreeNode) child).getParent();
 		}
 		return null;
+	}
+
+	/** Tabs (recursively) shown under a folder: what the folder's counter displays. */
+	public static int countTabs(GroupNode g) {
+		return WorkspaceService.get().model().countTabs(g.getFolderId(), k -> nodesFactory.getTabNodeByKey(k) != null);
+	}
+
+	private static ITreeNode containerNode(String containerId) {
+		return WorkspaceModel.ROOT.equals(containerId) ? manualRoot : nodesFactory.getFolderNode(containerId);
 	}
 
 	@Override
@@ -138,7 +167,10 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 		try {
 			createRootNodes();
 			createTabNodes();
+			nodesFactory.syncStructure();
 			setInitialRootNode();
+			WorkspaceService.get().model().addListener(TreeContentProvider::onModelChanged);
+			WorkspaceService.get().setSearchDataChanged(TreeContentProvider::refreshFilter);
 
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -200,55 +232,49 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 		if (partRef instanceof IEditorReference) {
 			IEditorReference er = (IEditorReference) partRef;
 			try {
-				TabNode tn = nodesFactory.getTabNode(er);
+				TabNode tn = nodesFactory.getTabNodes().get(er);
+				if (tn == null) {
+					return;
+				}
 				if (tn.isPinned()) {
+					WorkspaceService.get().detachDocument(tn.getKey());
 					tn.atClose(partRef);
 					return;
 				}
 				nodesFactory.removeTabNode(er);
 				if (tn.getClonedFrom() != null) {
-					TabNode cn = nodesFactory.getTabNode(tn.getClonedFrom());
-					cn.setSplitIndex(TabNode.SPLIT_INDEX_NONE);
-					cn.setSplitTag("");
+					TabNode cn = nodesFactory.getTabNodes().get(tn.getClonedFrom());
+					if (cn != null) {
+						cn.setSplitIndex(TabNode.SPLIT_INDEX_NONE);
+						cn.setSplitTag("");
+					}
 				}
+				nodesFactory.syncStructure();
 				refreshTree();
 			} catch (PartInitException e) {
 				e.printStackTrace();
 			} catch (SplittedEditorTabNotAllowedException e) {
 			}
-			HandleCloseAll();
 		}
 	}
 
-	private static void HandleCloseAll() {
-		removeClosedTabs();
-	}
-
+	/** After bulk closes: drop nodes whose editor is gone. Runs once, after the UI settles; no sleeping. */
 	public static void removeClosedTabs() {
-		Job job = Job.create("Update Vertical Tabs At Close", (ICoreRunnable) monitor -> {
+		Display.getDefault().asyncExec(() -> {
 			try {
-				TimeUnit.SECONDS.sleep(3);
-			} catch (InterruptedException e) {
+				IEditorReference[] editorReferences = PlatformUI.getWorkbench().getActiveWorkbenchWindow()
+						.getActivePage().getEditorReferences();
+				List<IEditorReference> erList = new ArrayList<IEditorReference>(Arrays.asList(editorReferences));
+				for (Entry<IEditorReference, TabNode> set : new ArrayList<>(nodesFactory.getTabNodes().entrySet())) {
+					if (!erList.contains(set.getKey()) && !set.getValue().isPinned())
+						nodesFactory.removeTabNode(set.getKey());
+				}
+				nodesFactory.syncStructure();
+				TreeContentProvider.refreshTree();
+			} catch (Exception e) {
 				e.printStackTrace();
 			}
-			Display.getDefault().asyncExec(() -> {
-				try {
-
-					IEditorReference[] editorReferences = PlatformUI.getWorkbench().getActiveWorkbenchWindow()
-							.getActivePage().getEditorReferences();
-					List<IEditorReference> erList = new ArrayList<IEditorReference>(Arrays.asList(editorReferences));
-					for (Entry<IEditorReference, TabNode> set : nodesFactory.getTabNodes().entrySet()) {
-						if (!erList.contains(set.getKey()) && !set.getValue().isPinned())
-							nodesFactory.removeTabNode(set.getKey());
-					}
-					TreeContentProvider.refreshTree();
-				} catch (Exception e) {
-					e.printStackTrace();
-				}
-			});
 		});
-		job.schedule();
-
 	}
 
 	@Override
@@ -257,6 +283,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 	}
 
 	private void addOpenOrActivatedEditor(IWorkbenchPartReference partRef) {
+		com.abapblog.verticaltabs.workspace.SqlPreview.hide();
 		boolean partInTabs = false;
 		if (partRef instanceof IEditorReference) {
 			IEditorReference er = (IEditorReference) partRef;
@@ -271,6 +298,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 				}
 				refreshTree();
 			} else {
+				WorkspaceService.get().attach(tabNodeToSelectKey(er), er);
 				try {
 					tabNodeToSelect = nodesFactory.getTabNode(er);
 				} catch (PartInitException e) {
@@ -291,6 +319,11 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 			selectTabInTreeViewer(er);
 
 		}
+	}
+
+	private static String tabNodeToSelectKey(IEditorReference er) {
+		TabNode t = nodesFactory.getTabNodes().get(er);
+		return t == null ? "" : t.getKey();
 	}
 
 	private Boolean updateLinkingWithProject(IEditorReference er) {
@@ -331,31 +364,107 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 		}
 	}
 
+	private static boolean fullRefreshPending;
+	private static final Set<ITreeNode> nodesToUpdate = new LinkedHashSet<>();
+	private static final Set<String> containersToRefresh = new LinkedHashSet<>();
+
+	/** Whole-tree refresh, coalesced: any number of requests in one UI turn cost one refresh. */
 	public static void refreshTree() {
 		if (treeViewer == null)
 			return;
-		Control redrawFalseControl = treeViewer.getControl();
-		Display.getDefault().asyncExec(() -> {
-			try {
-				redrawFalseControl.setRedraw(false);
-				treeViewer.refresh();
-				contentProvider.setExpandedElementsForTreeViewer();
-				selectTabInTreeViewer();
-			} catch (Exception e) {
-				e.printStackTrace();
-			} finally {
-				redrawFalseControl.setRedraw(true);
-			}
+		fullRefreshPending = true;
+		scheduleFlush();
+	}
 
-		});
+	/** Label-only update of one node (title, dirty, icon): no structural work. */
+	public static void refreshNode(ITreeNode node) {
+		if (treeViewer == null)
+			return;
+		nodesToUpdate.add(node);
+		scheduleFlush();
+	}
+
+	/** Re-filters after indexed text changed while a search is active. */
+	public static void refreshFilter() {
+		refreshTree();
+	}
+
+	static void onModelChanged(Set<String> containers, boolean structural) {
+		if (nodesFactory == null || treeViewer == null) {
+			return;
+		}
+		if (structural) {
+			nodesFactory.syncStructure();
+		}
+		containersToRefresh.addAll(containers);
+		scheduleFlush();
+	}
+
+	private static boolean flushScheduled;
+
+	private static void scheduleFlush() {
+		if (flushScheduled || treeViewer == null)
+			return;
+		flushScheduled = true;
+		Display.getDefault().asyncExec(TreeContentProvider::flush);
+	}
+
+	private static void flush() {
+		flushScheduled = false;
+		TreeViewer tv = treeViewer;
+		if (tv == null || tv.getControl().isDisposed()) {
+			return;
+		}
+		Control c = tv.getControl();
+		try {
+			c.setRedraw(false);
+			if (fullRefreshPending || containersToRefresh.contains(WorkspaceModel.ROOT)
+					|| invisibleRoot == projectsRoot && !containersToRefresh.isEmpty()) {
+				tv.refresh();
+				contentProvider.setExpandedElementsForTreeViewer();
+			} else {
+				for (String id : containersToRefresh) {
+					GroupNode g = nodesFactory.getFolderNode(id);
+					if (g != null) {
+						tv.refresh(g);
+					}
+				}
+				// removed folders: their old parent is in the set as well, so nothing else to do
+			}
+			if (!nodesToUpdate.isEmpty()) {
+				tv.update(nodesToUpdate.toArray(), null);
+			}
+			selectTabInTreeViewer();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			fullRefreshPending = false;
+			containersToRefresh.clear();
+			nodesToUpdate.clear();
+			c.setRedraw(true);
+		}
 	}
 
 	public void setExpandedElementsForTreeViewer() {
 		try {
 			if (invisibleRoot.equals(projectsRoot) && getExpandedProjects() != null)
 				treeViewer.setExpandedElements(getExpandedProjects().toArray());
-			if (invisibleRoot.equals(manualRoot) && getExpandedGroups() != null)
-				treeViewer.setExpandedElements(getExpandedGroups().toArray());
+			if (invisibleRoot.equals(manualRoot)) {
+				boolean was = trackExpansion;
+				trackExpansion = false;
+				try {
+					List<Object> expanded = new ArrayList<>();
+					for (WorkspaceModel.Folder f : WorkspaceService.get().model().folders()) {
+						GroupNode g = nodesFactory.getFolderNode(f.id());
+						if (g != null && f.expanded()) {
+							expanded.add(g);
+						}
+					}
+					treeViewer.setExpandedElements(expanded.toArray());
+				} finally {
+					trackExpansion = was;
+				}
+			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -395,12 +504,6 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 	private static void setInvisibleRoot(RootNode root) {
 		if (invisibleRoot.equals(projectsRoot))
 			getExpandedElementsIntoList(expandedProjects);
-		if (invisibleRoot.equals(manualRoot))
-			getExpandedElementsIntoList(getExpandedGroups());
-		if (root.equals(projectsRoot) && getExpandedProjects() != null)
-			treeViewer.setExpandedElements(getExpandedProjects());
-		if (root.equals(manualRoot) && getExpandedGroups() != null)
-			treeViewer.setExpandedElements(getExpandedGroups());
 		invisibleRoot = root;
 
 		VTView.changeColumnsVisibility();
@@ -465,8 +568,5 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 		return expandedProjects;
 	}
 
-	public static List<Object> getExpandedGroups() {
-		return expandedGroups;
-	}
 
 }

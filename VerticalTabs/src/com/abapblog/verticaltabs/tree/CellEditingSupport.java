@@ -9,18 +9,21 @@ import com.abapblog.verticaltabs.tree.nodes.GroupNode;
 import com.abapblog.verticaltabs.tree.nodes.ITreeNode;
 import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.views.VTView;
+import com.abapblog.verticaltabs.workspace.RenameService;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
+/**
+ * Inline rename in the tree itself (no dialog). Editing starts only on request
+ * (double click on a script, F2, menu), never on plain selection. Enter commits,
+ * Escape cancels, and the whole name is selected on entry (TextCellEditor).
+ */
 public class CellEditingSupport extends EditingSupport {
 	private static ITreeNode nodeSelectedForEditing = null;
-	private TreeViewer viewer;
+	private final TreeViewer viewer;
 
 	public CellEditingSupport(TreeViewer viewer) {
 		super(viewer);
 		this.viewer = viewer;
-	}
-
-	public CellEditor getCellEditor() {
-		return getCellEditor(null);
 	}
 
 	@Override
@@ -30,53 +33,34 @@ public class CellEditingSupport extends EditingSupport {
 
 	@Override
 	protected boolean canEdit(Object element) {
-		return (element.equals(nodeSelectedForEditing));
+		return element.equals(nodeSelectedForEditing);
 	}
 
 	@Override
 	protected Object getValue(Object element) {
-		return ((ITreeNode) element).getTitle();
+		String title = ((ITreeNode) element).getTitle();
+		return title.startsWith("*") ? title.substring(1) : title; // the dirty marker is not part of the name
 	}
 
 	@Override
 	protected void setValue(Object element, Object value) {
+		String text = value == null ? "" : value.toString();
+		if (element instanceof TabNode tab) {
+			RenameService.rename(tab, text);
+		} else if (element instanceof GroupNode group) {
+			WorkspaceService.get().model().renameFolder(group.getFolderId(), text);
+		}
+		nodeSelectedForEditing = null;
+		TreeContentProvider.refreshNode((ITreeNode) element);
+	}
 
-		if (element instanceof TabNode)
-			((TabNode) element).setManualTitle((String) value);
-		else if (element instanceof GroupNode)
-			((GroupNode) element).setTitle((String) value);
-		else {
+	/** Starts inline editing of a script or folder name. */
+	public static void setSelectedNodeNameEditable(ITreeNode node) {
+		if (node == null || !(node instanceof TabNode || node instanceof GroupNode)) {
 			return;
 		}
-		setNodeSelectedForEditing(null);
-		TreeContentProvider.refreshTree();
-	}
-
-	public static void setSelectedNodeNameEditable(ITreeNode node) {
-		if (node != null) {
-			nodeSelectedForEditing = node;
-		}
-		setNodeSelectedForEditing(node);
+		nodeSelectedForEditing = node;
 		VTView.getTreeViewer().editElement(node, Columns.getInteger(Columns.NAME));
-		clearNodeSelectedForEditing();
-
+		nodeSelectedForEditing = null; // Escape must not leave the cell editable
 	}
-
-	/**
-	 * Set which node is currently selected for editing. It is used to allow editing
-	 * only after the F2 key is pressed or when proper menu item is selected.
-	 */
-	private static void setNodeSelectedForEditing(ITreeNode nodeSelectedForEditing) {
-		CellEditingSupport.nodeSelectedForEditing = nodeSelectedForEditing;
-	}
-
-	/**
-	 * In case user press Escape key, we need to clear the nodeSelectedForEditing so
-	 * the cell will not become editable at next selection
-	 */
-	private static void clearNodeSelectedForEditing() {
-		nodeSelectedForEditing = null;
-
-	}
-
 }

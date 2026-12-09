@@ -36,15 +36,8 @@ public class Sorter extends ViewerComparator {
 		int rc = 0;
 		switch (treeSorting) {
 		case MANUAL:
-			if (p1.getNodeType().equals(p2.getNodeType())) {
-				rc = p1.getSortIndex().compareTo(p2.getSortIndex());
-				break;
-			}
-
-			else {
-				rc = sortWhenOneIsGroupNode(p1, p2, rc);
-			}
-
+			// folders and tabs are ordered together, exactly as the user arranged them
+			rc = p1.getSortIndex().compareTo(p2.getSortIndex());
 			break;
 		case NAME:
 			if (p1.getNodeType().equals(p2.getNodeType())) {

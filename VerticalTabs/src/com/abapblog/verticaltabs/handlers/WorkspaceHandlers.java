@@ -1,0 +1,175 @@
+package com.abapblog.verticaltabs.handlers;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.eclipse.core.commands.AbstractHandler;
+import org.eclipse.core.commands.ExecutionEvent;
+import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.jface.viewers.TreeViewer;
+import org.eclipse.swt.widgets.ColorDialog;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.graphics.RGB;
+
+import com.abapblog.verticaltabs.tree.CellEditingSupport;
+import com.abapblog.verticaltabs.tree.TreeContentProvider;
+import com.abapblog.verticaltabs.tree.nodes.GroupNode;
+import com.abapblog.verticaltabs.tree.nodes.TabNode;
+import com.abapblog.verticaltabs.views.VTView;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel.Item;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
+
+/** Folder and organisation commands. Each only edits the virtual model: no file is moved, no editor closed. */
+public final class WorkspaceHandlers {
+	private WorkspaceHandlers() {
+	}
+
+	private static IStructuredSelection selection() {
+		return (IStructuredSelection) VTView.getTreeViewer().getSelection();
+	}
+
+	private static WorkspaceModel model() {
+		return WorkspaceService.get().model();
+	}
+
+	/** Creates a folder at the end of {@code parent} and starts renaming it in place. */
+	static void createAndEdit(String parent, String name, List<Item> adopt) {
+		String id = model().createFolder(parent, name);
+		if (adopt != null && !adopt.isEmpty()) {
+			model().move(adopt, id, -1);
+		}
+		model().setExpanded(id, true);
+		TreeViewer v = VTView.getTreeViewer();
+		TreeContentProvider.getNodesFactory().syncStructure();
+		v.refresh();
+		GroupNode node = TreeContentProvider.getNodesFactory().getFolderNode(id);
+		if (node != null) {
+			if (parent != WorkspaceModel.ROOT) {
+				v.expandToLevel(node, 0);
+			}
+			v.setSelection(new org.eclipse.jface.viewers.StructuredSelection(node), true);
+			Display.getDefault().asyncExec(() -> CellEditingSupport.setSelectedNodeNameEditable(node));
+		}
+	}
+
+	/** New empty folder at the top level (toolbar), or inside the selected folder when one is selected. */
+	public static class NewFolder extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			String parent = WorkspaceModel.ROOT;
+			Object first = selection().getFirstElement();
+			if (first instanceof GroupNode g) {
+				parent = g.getFolderId();
+			}
+			createAndEdit(parent, "New folder", null);
+			return null;
+		}
+	}
+
+	/** New top-level folder; the selected scripts move into it. */
+	public static class NewFolderWithSelection extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<Item> items = new ArrayList<>();
+			for (Object o : selection()) {
+				if (o instanceof TabNode t) {
+					items.add(Item.tab(t.getKey()));
+				}
+			}
+			createAndEdit(WorkspaceModel.ROOT, "New folder", items);
+			return null;
+		}
+	}
+
+	public static class DeleteFolder extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			for (Object o : selection().toArray()) {
+				if (o instanceof GroupNode g) {
+					model().deleteFolder(g.getFolderId());
+				}
+			}
+			return null;
+		}
+	}
+
+	public static class MoveToTopLevel extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<Item> items = new ArrayList<>();
+			for (Object o : selection()) {
+				if (o instanceof TabNode t) {
+					items.add(Item.tab(t.getKey()));
+				} else if (o instanceof GroupNode g) {
+					items.add(Item.folder(g.getFolderId()));
+				}
+			}
+			model().move(items, WorkspaceModel.ROOT, -1);
+			return null;
+		}
+	}
+
+	public static class FolderColor extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<GroupNode> folders = new ArrayList<>();
+			for (Object o : selection()) {
+				if (o instanceof GroupNode g) {
+					folders.add(g);
+				}
+			}
+			if (folders.isEmpty()) {
+				return null;
+			}
+			ColorDialog dialog = new ColorDialog(VTView.getTreeViewer().getTree().getShell());
+			dialog.setText("Folder color");
+			RGB rgb = dialog.open();
+			if (rgb != null) {
+				String hex = String.format("#%02X%02X%02X", rgb.red, rgb.green, rgb.blue);
+				for (GroupNode g : folders) {
+					model().setFolderColor(g.getFolderId(), hex);
+				}
+			}
+			return null;
+		}
+	}
+
+	public static class ClearFolderColor extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			for (Object o : selection()) {
+				if (o instanceof GroupNode g) {
+					model().setFolderColor(g.getFolderId(), null);
+				}
+			}
+			return null;
+		}
+	}
+
+	public static class UndoOrganize extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			model().undo();
+			return null;
+		}
+
+		@Override
+		public boolean isEnabled() {
+			return model().canUndo();
+		}
+	}
+
+	public static class RedoOrganize extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			model().redo();
+			return null;
+		}
+
+		@Override
+		public boolean isEnabled() {
+			return model().canRedo();
+		}
+	}
+}

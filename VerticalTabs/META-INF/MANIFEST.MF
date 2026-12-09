@@ -1,16 +1,17 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
-Bundle-Name: VerticalTabs
+Bundle-Name: Workspace Tabs (fork of Vertical Tabs)
 Bundle-SymbolicName: com.abapblog.verticaltabs;singleton:=true
-Bundle-Version: 0.0.9.qualifier
+Bundle-Version: 1.0.0.qualifier
 Export-Package: com.abapblog.verticaltabs,
+ com.abapblog.verticaltabs.workspace,
  com.abapblog.verticaltabs.preferences,
  com.abapblog.verticaltabs.tree,
  com.abapblog.verticaltabs.tree.filters,
  com.abapblog.verticaltabs.tree.nodes,
  com.abapblog.verticaltabs.views
 Bundle-Activator: com.abapblog.verticaltabs.Activator
-Bundle-Vendor: abapblog.com
+Bundle-Vendor: abapblog.com (upstream), 01zhas (fork)
 Require-Bundle: org.eclipse.ui,
  org.eclipse.core.runtime,
  org.eclipse.ui.ide,
@@ -20,7 +21,9 @@ Require-Bundle: org.eclipse.ui,
  org.eclipse.e4.core.contexts,
  org.eclipse.ui.workbench,
  org.eclipse.ui.workbench.texteditor,
- org.eclipse.core.expressions
+ org.eclipse.core.expressions,
+ org.jkiss.dbeaver.ui.editors.base;resolution:=optional,
+ org.jkiss.dbeaver.model;resolution:=optional
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Automatic-Module-Name: com.abapblog.verticaltabs
 Bundle-ActivationPolicy: lazy

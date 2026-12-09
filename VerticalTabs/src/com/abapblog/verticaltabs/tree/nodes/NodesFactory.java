@@ -1,9 +1,8 @@
 package com.abapblog.verticaltabs.tree.nodes;
 
-import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.IConfigurationElement;
@@ -17,91 +16,86 @@ import com.abapblog.verticaltabs.Activator;
 import com.abapblog.verticaltabs.icons.Icons;
 import com.abapblog.verticaltabs.preferences.PreferenceConstants;
 import com.abapblog.verticaltabs.tree.TreeContentProvider;
-import com.abapblog.verticaltabs.tree.memento.MementoConverter;
-import com.abapblog.verticaltabs.tree.memento.MementoWriter;
-import com.abapblog.verticaltabs.views.VTView;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel.Item;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel.Kind;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
+/**
+ * Creates and keeps the tree nodes. The folder structure of the "manual" tree
+ * is owned by the {@link WorkspaceModel}; {@link #syncStructure()} rebuilds the
+ * node links from it (in memory, O(number of tabs)).
+ */
 public class NodesFactory {
 
 	HashMap<IEditorReference, TabNode> tabNodes = new HashMap<IEditorReference, TabNode>();
 	HashMap<IProject, ProjectNode> projectNodes = new HashMap<IProject, ProjectNode>();
-	HashMap<TabNode, GroupNode> groupNodes = new HashMap<TabNode, GroupNode>();
+	private final HashMap<String, TabNode> tabsByKey = new HashMap<>();
+	private final HashMap<String, GroupNode> folderNodes = new HashMap<>();
 	private HashMap<TabNode, TabNode> splitTabNodes = new HashMap<>(); // Cloned/Parent
-	private MementoConverter memento;
 	private final static IPreferenceStore store = Activator.getDefault().getPreferenceStore();
 
 	public NodesFactory(TreeContentProvider contentProvider) {
-		memento = new MementoConverter(contentProvider);
+	}
+
+	private WorkspaceModel model() {
+		return WorkspaceService.get().model();
 	}
 
 	public void removeTabNode(IEditorReference editorReference) throws PartInitException {
-		if (getTabNodes().containsKey(editorReference)) {
-			TabNode tabNode = getTabNodes().get(editorReference);
-			ProjectNode projectNode = getProjectNodes().get(tabNode.getProject());
+		TabNode tabNode = getTabNodes().remove(editorReference);
+		if (tabNode == null) {
+			return;
+		}
+		ProjectNode projectNode = getProjectNodes().get(tabNode.getProject());
+		if (projectNode != null) {
 			projectNode.removeChild(tabNode);
 			if (!projectNode.hasChildren()) {
 				TreeContentProvider.getProjectsRoot().removeChild(projectNode);
 			}
-			GroupNode groupNode = getGroupNodes().get(tabNode);
-			if (groupNode != null) {
-				groupNode.removeChild(tabNode);
-				getGroupNodes().remove(tabNode);
-				if (!groupNode.hasChildren()) {
-					TreeContentProvider.getManualRoot().removeChild(groupNode);
-				}
-			}
-			if (getSplitTabNodes().containsKey(tabNode))
-				getSplitTabNodes().remove(tabNode);
-
-			if (tabNode.getParent() != null)
-				tabNode.getParent().removeChild(tabNode);
-			TreeContentProvider.getManualRoot().removeChild(tabNode);
 		}
+		if (tabsByKey.get(tabNode.getKey()) == tabNode) {
+			tabsByKey.remove(tabNode.getKey());
+		}
+		getSplitTabNodes().remove(tabNode);
+		WorkspaceService.get().unregisterTab(tabNode.getKey());
+		if (tabNode.getParent() != null) {
+			tabNode.getParent().removeChild(tabNode);
+		}
+		TreeContentProvider.getManualRoot().removeChild(tabNode);
 	}
 
-	public void moveTabNodeToGroup(TabNode tabNode, GroupNode groupNode) {
-		ITreeNode oldParent = tabNode.getParent();
-		if (oldParent != null)
-			oldParent.removeChild(tabNode);
-
-		if (oldParent instanceof GroupNode) {
-			getGroupNodes().remove(tabNode);
-			if (!oldParent.hasChildren()) {
-				TreeContentProvider.getManualRoot().removeChild(oldParent);
-			}
+	/** An open editor's key changed (file renamed). */
+	public void rekey(String oldKey, TabNode node) {
+		if (tabsByKey.get(oldKey) == node) {
+			tabsByKey.remove(oldKey);
 		}
-		getGroupNodes().put(tabNode, groupNode);
-		groupNode.addChild(tabNode);
+		tabsByKey.put(node.getKey(), node);
+		syncStructure();
 	}
 
-	public void moveTabNodeFromGroupToRoot(ITreeNode tabNode) {
-		GroupNode groupNode = getGroupNodes().get(tabNode);
-		if (groupNode == null)
-			return;
-		getGroupNodes().remove(tabNode);
-		groupNode.removeChild(tabNode);
-		TreeContentProvider.getManualRoot().addChild(tabNode);
-		if (!groupNode.hasChildren()) {
-			TreeContentProvider.getManualRoot().removeChild(groupNode);
-		}
+	public TabNode getTabNodeByKey(String key) {
+		return tabsByKey.get(key);
+	}
+
+	public GroupNode getFolderNode(String folderId) {
+		return folderNodes.get(folderId);
 	}
 
 	public TabNode getTabNode(IEditorReference editorReference) throws PartInitException {
-		if (getTabNodes().containsKey(editorReference))
-			return getTabNodes().get(editorReference);
-
-		TabNode tabNode = createTabNode(editorReference);
-		return tabNode;
+		TabNode existing = getTabNodes().get(editorReference);
+		if (existing != null)
+			return existing;
+		return createTabNode(editorReference);
 	}
 
 	private TabNode createTabNode(IEditorReference editorReference) throws PartInitException {
-		TabNode tabNode = null;
-		tabNode = getTabNodeFromExtension(editorReference);
+		TabNode tabNode = getTabNodeFromExtension(editorReference);
 		if (tabNode == null) {
 			tabNode = new TabNode(editorReference);
 		}
-		updateTabNodeFromMemento(tabNode);
 		getTabNodes().put(editorReference, tabNode);
+		tabsByKey.put(tabNode.getKey(), tabNode);
 		ProjectNode projectNode = getProjectNode(tabNode.getProject());
 		projectNode.addChild(tabNode);
 		if (!TreeContentProvider.getProjectsRoot().contains(projectNode)) {
@@ -110,70 +104,65 @@ public class NodesFactory {
 		return tabNode;
 	}
 
-	private void updateTabNodeFromMemento(TabNode tabNode) {
-		GroupNode groupNode;
-		if (memento.isTabInMemento(tabNode)) {
-			memento.updateTabFromMemento(tabNode);
-			if (memento.isTabInGroup(tabNode)) {
-				groupNode = memento.getGroupNodeForTabNode(tabNode);
-				if (groupNode == null) {
-					groupNode = createGroupNode(tabNode);
-					memento.updateGroupNodeFromMemento(groupNode, tabNode.getID().toString());
-				} else {
-					moveTabNodeToGroup(tabNode, groupNode);
-				}
-
-			}
-		}
-
-	}
-
 	public ProjectNode getProjectNode(IProject project) {
 		if (getProjectNodes().containsKey(project))
 			return getProjectNodes().get(project);
-
-		ProjectNode projectNode = createProjectNode(project);
-		return projectNode;
-
+		return createProjectNode(project);
 	}
 
 	private ProjectNode createProjectNode(IProject project) {
 		ProjectNode projectNode;
 		try {
 			projectNode = new ProjectNode(project);
-
 		} catch (Exception e) {
 			projectNode = new ProjectNode();
 		}
-		if (memento.isProjectInMemento(project)) {
-			memento.updateProjectFromMemento(projectNode);
-		} else {
-			TreeContentProvider.getExpandedProjects().add(projectNode);
-		}
+		TreeContentProvider.getExpandedProjects().add(projectNode);
 		getProjectNodes().put(project, projectNode);
 		TreeContentProvider.getProjectsRoot().addChild(projectNode);
-
 		return projectNode;
 	}
 
-	public GroupNode createGroupNode(TabNode tabNode) {
-		GroupNode groupNode = new GroupNode(GroupNode.getNextGroupName(), Icons.getIcon(Icons.ICON_FOLDER_OPEN));
-		TreeContentProvider.getManualRoot().addChild(groupNode);
-		TreeContentProvider.getManualRoot().removeChild(tabNode);
-		groupNode.addChild(tabNode);
-
-		getGroupNodes().put(tabNode, groupNode);
-		return groupNode;
-
+	/**
+	 * Rebuilds the manual tree (folders and tabs) from the model. Folder nodes keep
+	 * their identity per folder id, so expansion and selection survive.
+	 */
+	public void syncStructure() {
+		WorkspaceModel m = model();
+		Set<String> live = new HashSet<>();
+		RootNode root = TreeContentProvider.getManualRoot();
+		if (root == null) {
+			return;
+		}
+		build(m, WorkspaceModel.ROOT, root, live);
+		folderNodes.keySet().retainAll(live);
 	}
 
-	public GroupNode createGroupNode(String name, Integer sortIndex, String id) {
-		GroupNode groupNode = new GroupNode(name, Icons.getIcon(Icons.ICON_FOLDER_OPEN));
-		TreeContentProvider.getManualRoot().addChild(groupNode);
-		groupNode.setID(UUID.fromString(id));
-		groupNode.setSortIndex(sortIndex);
-		return groupNode;
-
+	private void build(WorkspaceModel m, String container, TreeNode parent, Set<String> live) {
+		parent.clearChildren();
+		int i = 0;
+		for (Item item : m.childrenOf(container)) {
+			if (item.kind() == Kind.FOLDER) {
+				WorkspaceModel.Folder f = m.folder(item.id());
+				GroupNode g = folderNodes.get(f.id());
+				if (g == null) {
+					g = new GroupNode(f.id(), f.name(), Icons.getIcon(Icons.ICON_FOLDER_OPEN));
+					folderNodes.put(f.id(), g);
+				}
+				live.add(f.id());
+				g.setTitle(f.name());
+				g.setColor(f.color());
+				g.setSortIndex(i++);
+				parent.addChild(g);
+				build(m, f.id(), g, live);
+			} else {
+				TabNode t = tabsByKey.get(item.id());
+				if (t != null) {
+					t.setSortIndex(i++);
+					parent.addChild(t);
+				}
+			}
+		}
 	}
 
 	public HashMap<IEditorReference, TabNode> getTabNodes() {
@@ -184,17 +173,8 @@ public class NodesFactory {
 		return projectNodes;
 	}
 
-	public HashMap<TabNode, GroupNode> getGroupNodes() {
-		return groupNodes;
-	}
-
 	public void dispose() {
-		try {
-			new MementoWriter(this, TreeContentProvider.getTreeContentProvider(VTView.getTreeViewer())).saveState();
-		} catch (IOException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
+		WorkspaceService.get().dispose();
 	}
 
 	/**
@@ -210,15 +190,13 @@ public class NodesFactory {
 
 	public void addEditorReferenceToNodesAndGroups(IEditorReference editorReference) {
 		try {
-			TabNode tabNode = getTabNode(editorReference);
-			if (!TreeContentProvider.getManualRoot().contains(tabNode) && tabNode.getParent() == null)
-				TreeContentProvider.getManualRoot().addChild(tabNode);
+			getTabNode(editorReference);
+			syncStructure();
 		} catch (PartInitException e) {
 			e.printStackTrace();
 		} catch (SplittedEditorTabNotAllowedException e) {
 
 		}
-
 	}
 
 	public void removeSplittedEditorNodes() {
@@ -231,6 +209,7 @@ public class NodesFactory {
 					e.printStackTrace();
 				}
 			}
+			syncStructure();
 			TreeContentProvider.refreshTree();
 		}
 	}
@@ -260,26 +239,6 @@ public class NodesFactory {
 				if (o instanceof ITabNodeExtension) {
 					ITabNodeExtension tabNodeExtension = (ITabNodeExtension) o;
 					return tabNodeExtension.createExtendedTabNode(editorReference);
-//					ISafeRunnableWithResult runnable = new ISafeRunnableWithResult<TabNode>() {
-//						@Override
-//						public void handleException(Throwable er) {
-//							System.out.println("Exception in client");
-//						}
-//
-//						@Override
-//						public TabNode runWithResult() throws Exception {
-//
-//							TabNode extendedTab = ((ITabNodeExtension) o).createExtendedTabNode(editorReference);
-//							return extendedTab;
-//
-//						}
-//					};
-//
-//					extendedTab = (TabNode) SafeRunner.run(runnable);
-//					if (handled != null && handled == true) {
-//						extendedTab = ((ITabNodeExtension) o).getExtendedTabNode();
-//						return extendedTab;
-//					}
 				}
 			}
 		} catch (Exception ex) {

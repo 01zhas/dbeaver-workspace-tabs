@@ -13,7 +13,7 @@ import org.eclipse.ui.PlatformUI;
 
 public class OpenGithub implements IHandler {
 
-	private static final String GITHUB_PROJECT_WEB_STIE = "https://github.com/fidley/VerticalTabs";
+	private static final String GITHUB_PROJECT_WEB_STIE = "https://github.com/01zhas/dbeaver-workspace-tabs";
 
 	@Override
 	public void addHandlerListener(IHandlerListener handlerListener) {

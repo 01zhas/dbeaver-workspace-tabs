@@ -25,6 +25,9 @@ public class PreferenceConstants {
 	public static final String SELECT_ACTIVE_TAB_IN_TREE = "SelectActiveTabInTree";
 	public static final String SHOW_ONLY_DIRTY_EDITORS = "ShowOnlyDirtyEditors";
 	public static final String LING_WITH_PROJECT = "LinkWithProject";
+	public static final String HOVER_ENABLED = "HoverPreviewEnabled";
+	public static final String HOVER_DELAY_MS = "HoverPreviewDelayMs";
+	public static final String HOVER_LINES = "HoverPreviewLines";
 	public static final String COLUMN_VISIBILITY_NAME_DESCRIPTION = "ColumnVisibilityNameDescription";
 
 }

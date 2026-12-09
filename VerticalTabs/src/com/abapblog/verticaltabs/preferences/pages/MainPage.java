@@ -20,7 +20,7 @@ public class MainPage extends FieldEditorPreferencePage implements IWorkbenchPre
 		super(GRID);
 		this.store = Activator.getDefault().getPreferenceStore();
 		setPreferenceStore(this.store);
-		setDescription("Settings for Vertical Tabs plugin");
+		setDescription("Settings for the Workspace Tabs plug-in (a fork of Vertical Tabs)");
 	}
 
 	@Override
@@ -38,6 +38,17 @@ public class MainPage extends FieldEditorPreferencePage implements IWorkbenchPre
 
 		addField(new BooleanFieldEditor(PreferenceConstants.SELECT_ACTIVE_TAB_IN_TREE,
 				"&Select active tab in tree and expand its parent", getFieldEditorParent()));
+
+		addField(new BooleanFieldEditor(PreferenceConstants.HOVER_ENABLED, "Show &SQL preview when hovering a script",
+				getFieldEditorParent()));
+		org.eclipse.jface.preference.IntegerFieldEditor delay = new org.eclipse.jface.preference.IntegerFieldEditor(
+				PreferenceConstants.HOVER_DELAY_MS, "Preview delay (ms):", getFieldEditorParent());
+		delay.setValidRange(0, 5000);
+		addField(delay);
+		org.eclipse.jface.preference.IntegerFieldEditor lines = new org.eclipse.jface.preference.IntegerFieldEditor(
+				PreferenceConstants.HOVER_LINES, "Preview lines:", getFieldEditorParent());
+		lines.setValidRange(1, 500);
+		addField(lines);
 
 	}
 

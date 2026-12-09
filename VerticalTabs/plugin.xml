@@ -13,7 +13,7 @@
             icon="icons/tree_mode.png"
             id="com.abapblog.verticaltabs.view"
             inject="true"
-            name="Vertical Tabs"
+            name="Workspace Tabs"
             restorable="true">
       </view>
    </extension>
@@ -22,6 +22,19 @@
       <menuContribution
             allPopups="false"
             locationURI="toolbar:com.abapblog.verticaltabs.view">
+         <command
+               commandId="com.abapblog.verticaltabs.commands.newFolder"
+               icon="icons/folder_open.gif"
+               label="New folder"
+               style="push"
+               tooltip="New folder (inside the selected folder, if any)">
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.undoOrganize"
+               label="Undo organization"
+               style="push"
+               tooltip="Undo the last folder or move action">
+         </command>
          <command
                commandId="com.abapblog.verticaltabs.commands.onlyDirtyEditors"
                icon="icons/only_dirty_editors.png"
@@ -121,6 +134,61 @@
             allPopups="false"
             locationURI="popup:com.abapblog.verticaltabs.view">
          <command
+               commandId="com.abapblog.verticaltabs.commands.newFolder"
+               label="New folder"
+               style="push">
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.newFolderWithSelection"
+               label="New folder from selected scripts"
+               style="push">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.moveToTopLevel"
+               label="Move to top level"
+               style="push">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.folderColor"
+               label="Folder color..."
+               style="push">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.clearFolderColor"
+               label="Clear folder color"
+               style="push">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <separator name="folderSeparator" visible="true"/>
+         <command
                commandId="com.abapblog.verticaltabs.commands.renameGroup"
                icon="icons/rename.gif"
                label="Rename"
@@ -143,9 +211,9 @@
          <command
                commandId="com.abapblog.verticaltabs.commands.ungroup"
                icon="icons/ungroup.gif"
-               label="Ungroup"
+               label="Delete folder (keeps scripts)"
                style="push"
-               tooltip="Ungroup">
+               tooltip="Delete the folder; its scripts stay open and move up one level">
             <visibleWhen>
                <with
                      variable="activeMenuSelection">
@@ -366,21 +434,9 @@
                style="push">
          </command>
          <command
-               commandId="com.abapblog.verticaltabs.commands.releaseNotes"
-               icon="icons/info_tsk.png"
-               label="Show Release Notes"
-               style="push">
-         </command>
-         <command
                commandId="com.abapblog.verticaltabs.commands.openGithub"
                icon="icons/github.png"
                label="Feedback, Bugs &amp; Enhancements"
-               style="push">
-         </command>
-         <command
-               commandId="com.abapblog.verticaltabs.commands.buyABeer"
-               icon="icons/beer.png"
-               label="Buy Me a Beer"
                style="push">
          </command>
       </menuContribution>
@@ -439,24 +495,56 @@
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
-            defaultHandler="com.abapblog.verticaltabs.handlers.Ungroup"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$DeleteFolder"
             id="com.abapblog.verticaltabs.commands.ungroup"
-            name="Ungroup">
+            name="Delete folder">
       </command>
       <command
-            defaultHandler="com.abapblog.verticaltabs.handlers.RleaseNotes"
-            id="com.abapblog.verticaltabs.commands.releaseNotes"
-            name="Show Release Notes">
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewFolder"
+            id="com.abapblog.verticaltabs.commands.newFolder"
+            name="New folder">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewFolderWithSelection"
+            id="com.abapblog.verticaltabs.commands.newFolderWithSelection"
+            name="New folder from selection">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$MoveToTopLevel"
+            id="com.abapblog.verticaltabs.commands.moveToTopLevel"
+            name="Move to top level">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$FolderColor"
+            id="com.abapblog.verticaltabs.commands.folderColor"
+            name="Folder color...">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$ClearFolderColor"
+            id="com.abapblog.verticaltabs.commands.clearFolderColor"
+            name="Clear folder color">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$UndoOrganize"
+            id="com.abapblog.verticaltabs.commands.undoOrganize"
+            name="Undo organization">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$RedoOrganize"
+            id="com.abapblog.verticaltabs.commands.redoOrganize"
+            name="Redo organization">
       </command>
       <command
             defaultHandler="com.abapblog.verticaltabs.handlers.OpenGithub"
             id="com.abapblog.verticaltabs.commands.openGithub"
             name="Feedback, Bugs &amp; Enhancements">
-      </command>
-      <command
-            defaultHandler="com.abapblog.verticaltabs.handlers.BuyMeABeer"
-            id="com.abapblog.verticaltabs.commands.buyABeer"
-            name="Buy Me a Beer">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
@@ -550,6 +638,18 @@
             sequence="F2">
       </key>
       <key
+            commandId="com.abapblog.verticaltabs.commands.undoOrganize"
+            contextId="com.abapblog.verticaltabs.view.context"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+            sequence="M1+Z">
+      </key>
+      <key
+            commandId="com.abapblog.verticaltabs.commands.redoOrganize"
+            contextId="com.abapblog.verticaltabs.view.context"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+            sequence="M1+M2+Z">
+      </key>
+      <key
             commandId="com.abapblog.verticaltabs.commands.closeSelected"
             contextId="com.abapblog.verticaltabs.view.context"
             schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
@@ -566,39 +666,16 @@
          point="org.eclipse.ui.contexts">
       <context
             id="com.abapblog.verticaltabs.view.context"
-            name="Vertical Tabs View Context"
+            name="Workspace Tabs View Context"
             parentId="org.eclipse.ui.contexts.window">
       </context>
-   </extension>
-   <extension
-         point="org.eclipse.ui.elementFactories">
-      <factory
-            class="com.abapblog.verticaltabs.release.notes.EditorInputPersistant"
-            id="com.abapblog.verticaltabs.release.notes.EditorInputPersistant">
-      </factory>
-   </extension>
-   <extension
-         point="org.eclipse.ui.editors">
-      <editor
-            class="com.abapblog.verticaltabs.release.notes.ReleaseNotesEditor"
-            default="false"
-            icon="icons/tree_mode.png"
-            id="com.abapblog.verticaltabs.release.notes.editor"
-            name="Vertical Tabs Release Notes">
-      </editor>
-   </extension>
-   <extension
-         point="org.eclipse.ui.startup">
-      <startup
-            class="com.abapblog.verticaltabs.release.notes.Startup">
-      </startup>
    </extension>
    <extension
          point="org.eclipse.ui.preferencePages">
       <page
             class="com.abapblog.verticaltabs.preferences.pages.MainPage"
             id="com.abapblog.verticalTabs.preferences.MainPage"
-            name="Vertical Tabs">
+            name="Workspace Tabs">
       </page>
       <page
             category="com.abapblog.verticalTabs.preferences.MainPage"

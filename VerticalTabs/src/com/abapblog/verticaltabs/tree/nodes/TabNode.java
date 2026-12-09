@@ -24,10 +24,13 @@ import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.ide.FileStoreEditorInput;
 import org.eclipse.ui.internal.WorkbenchPartReference;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel;
 
 import com.abapblog.verticaltabs.Activator;
 import com.abapblog.verticaltabs.preferences.PreferenceConstants;
 import com.abapblog.verticaltabs.tree.TreeContentProvider;
+import com.abapblog.verticaltabs.workspace.EditorKey;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
 public class TabNode extends TreeNode implements IPropertyListener, Comparable<TabNode> {
 	public static final int SPLIT_INDEX_NONE = -1;
@@ -39,7 +42,8 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 	private IProject project;
 	private boolean pinned = false;
 	private static Integer biggestIndex = Integer.valueOf(9999);
-	private String manualTitle = "";
+	/** Stable identity (see EditorKey); not the display name. */
+	private String key;
 	private String originalTitle = "";
 	private String splitTag = "";
 	private boolean archived = false;
@@ -59,6 +63,39 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 		setOriginalTitle(editorReference.getTitle());
 		setSplitOfEdior(editorReference);
 		addUIParts();
+		this.key = computeKey();
+		WorkspaceModel.TabInfo info = WorkspaceService.get().model().tab(key);
+		pinned = info != null && info.pinned();
+		WorkspaceService.get().registerTab(key, editorReference);
+		WorkspaceService.get().setTitle(key, getOriginalTitle());
+	}
+
+	private String computeKey() {
+		String base = null;
+		try {
+			base = EditorKey.of(editorReference.getEditorInput());
+		} catch (PartInitException e) {
+			// fall through to a memory key
+		}
+		if (base == null) {
+			return key != null && key.startsWith(EditorKey.MEM) ? key : EditorKey.newMemoryKey();
+		}
+		return splitIndex == SPLIT_INDEX_CLONED ? base + EditorKey.SPLIT : base;
+	}
+
+	public String getKey() {
+		return key;
+	}
+
+	/** The editor's input changed (file renamed or moved): keep folder, order, alias and pin. */
+	private void refreshKey() {
+		String newKey = computeKey();
+		if (!newKey.equals(key)) {
+			String old = key;
+			key = newKey;
+			WorkspaceService.get().rekey(old, newKey);
+			TreeContentProvider.getNodesFactory().rekey(old, this);
+		}
 	}
 
 	/**
@@ -309,60 +346,20 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 
 	@Override
 	public void propertyChanged(Object source, int propId) {
-		updateTitleAtChange(source, propId);
-		updateTilteWhenDirty(source, propId);
-	}
-
-	private void updateTilteWhenDirty(Object source, int propId) {
-		if (propId == IWorkbenchPartConstants.PROP_DIRTY) {
-			IWorkbenchPart part = (IWorkbenchPart) source;
-			if (part instanceof IEditorPart) {
-				if (getEditorReference().isDirty()) {
-					setOriginalTitle("*" + part.getTitle());
-					if (!getManualTitle().equals("") && !getManualTitle().substring(0, 1).equals("*"))
-						setManualTitle("*" + getManualTitle());
-				} else {
-					setOriginalTitle(part.getTitle());
-
-					if (getManualTitle().length() > 0 && getManualTitle().substring(0, 1).equals("*"))
-						setManualTitle(getManualTitle().substring(1));
-
-				}
-				TreeContentProvider.refreshTree();
-			}
-
+		if (propId != IWorkbenchPartConstants.PROP_TITLE && propId != IWorkbenchPartConstants.PROP_DIRTY
+				&& propId != IWorkbenchPartConstants.PROP_INPUT) {
+			return;
 		}
-	}
-
-	private void updateTitleAtChange(Object source, int propId) {
-		if (propId == IWorkbenchPartConstants.PROP_TITLE) {
-			IWorkbenchPart part = (IWorkbenchPart) source;
-			if (part instanceof IEditorPart) {
-				getEditorReference().getTitleToolTip();
-				if (getEditorReference().isDirty()) {
-					setOriginalTitle("*" + part.getTitle());
-					if (!getManualTitle().equals("") && !getManualTitle().substring(0, 1).equals("*"))
-						setManualTitle("*" + getManualTitle());
-				} else {
-					setOriginalTitle(part.getTitle());
-					if (getManualTitle().length() > 0 && getManualTitle().substring(0, 1).equals("*"))
-						setManualTitle(getManualTitle().substring(1));
-
-				}
-
-				Display.getCurrent().asyncExec(() -> {
-					try {
-						Thread.sleep(200);
-						setImage(getEditorReference().getTitleImage());
-						TreeContentProvider.refreshTree();
-					} catch (Exception e) {
-						e.printStackTrace();
-					}
-				});
-
-			}
-
+		if (propId == IWorkbenchPartConstants.PROP_INPUT) {
+			refreshKey();
+			setProjectAndPath(editorReference);
 		}
+		setOriginalTitle(editorReference.getTitle());
+		setImage(editorReference.getTitleImage());
+		WorkspaceService ws = WorkspaceService.get();
+		ws.updateMeta(key, editorReference);
+		ws.setTitle(key, getOriginalTitle());
+		TreeContentProvider.refreshNode(this); // label only: no structural refresh
 	}
 
 	@Override
@@ -373,15 +370,19 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 	@Override
 	public void pin() {
 		pinned = true;
+		WorkspaceService.get().model().setPinned(key, true);
 	}
 
 	@Override
 	public void unpin() {
 		pinned = false;
+		WorkspaceService.get().model().setPinned(key, false);
 	}
 
 	public void updateFromEditorReferenece() {
 		setOriginalTitle(editorReference.getTitle());
+		WorkspaceService.get().updateMeta(key, editorReference);
+		WorkspaceService.get().attach(key, editorReference);
 		setImage(editorReference.getTitleImage());
 		setProjectAndPath(editorReference);
 		setSplitOfEdior(editorReference);
@@ -408,33 +409,39 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 		return getSortIndex().compareTo(o.getSortIndex());
 	}
 
+	/** Persistent display alias, or "" if none. */
 	public String getManualTitle() {
-		if (manualTitle == null)
-			manualTitle = "";
-		return manualTitle;
+		WorkspaceModel.TabInfo t = WorkspaceService.get().model().tab(key);
+		return t == null || t.alias() == null ? "" : t.alias();
 	}
 
-	public void setManualTitle(String manualTitle) {
-		this.manualTitle = manualTitle;
+	public void setManualTitle(String alias) {
+		WorkspaceService.get().model().setAlias(key, alias);
+		WorkspaceService.get().updateMeta(key, editorReference);
 	}
 
+	/** Alias if one is set, else the editor's own title; "*" prefix while unsaved. */
 	@Override
 	public String getTitle() {
-		if (getManualTitle().equals(""))
-			return getOriginalTitle();
-		return getManualTitle();
+		String alias = getManualTitle();
+		String base = alias.isEmpty() ? originalTitle : alias;
+		return isDirtyEditor() ? "*" + base : base;
+	}
+
+	public boolean isDirtyEditor() {
+		try {
+			return editorReference.isDirty();
+		} catch (RuntimeException e) {
+			return false;
+		}
 	}
 
 	public String getOriginalTitle() {
 		return originalTitle;
 	}
 
-	public void setOriginalTitle(String originalTitle) {
-		if (editorReference.isDirty() && originalTitle.length() > 0 && !originalTitle.substring(0, 1).equals("*")) {
-			originalTitle = "*" + originalTitle;
-		} else {
-			this.originalTitle = originalTitle;
-		}
+	public void setOriginalTitle(String title) {
+		originalTitle = title == null ? "" : title;
 	}
 
 	public String getSplitTag() {

@@ -9,7 +9,6 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Menu;
-import org.eclipse.swt.widgets.Text;
 import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeColumn;
 import org.eclipse.ui.contexts.IContextService;
@@ -38,6 +37,7 @@ import com.abapblog.verticaltabs.tree.labelproviders.TreeNameCellLabelProvider;
 import com.abapblog.verticaltabs.tree.labelproviders.TreePathCellLabelProvider;
 import com.abapblog.verticaltabs.tree.labelproviders.TreePinCellLabelProvider;
 import com.abapblog.verticaltabs.tree.labelproviders.TreeProjectCellLabelProvider;
+import com.abapblog.verticaltabs.workspace.SqlPreview;
 
 public class VTView extends ViewPart {
 	private static VTFilteredTree filteredTree;
@@ -65,6 +65,7 @@ public class VTView extends ViewPart {
 		createGridData(viewer);
 		createSorter(viewer);
 		new TreeDragAndDrop(viewer);
+		SqlPreview.install(viewer.getTree());
 		createMenuManager(viewer);
 		addDoubleClick(viewer);
 		addLinkedWithProjectFilter(viewer);
@@ -94,10 +95,6 @@ public class VTView extends ViewPart {
 	}
 
 	private static void addFilterListeners(TreePatternFilter filter) {
-		Text filterText = filteredTree.getFilterControl();
-		filterText.addModifyListener(filter);
-		filterText.addFocusListener(filter);
-		filterText.addMouseListener(filter);
 		OnlyDirtyEditorsHandler.setDefaultToggleStatus();
 	}
 

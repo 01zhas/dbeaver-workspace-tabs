@@ -76,7 +76,7 @@ public final class SearchIndex {
 	}
 
 	/** Lowercase that never changes the length, so match offsets stay valid in the original. */
-	static String lower(String s) {
+	public static String lower(String s) {
 		String l = s.toLowerCase(Locale.ROOT);
 		return l.length() == s.length() ? l : lowerKeepingLength(s);
 	}

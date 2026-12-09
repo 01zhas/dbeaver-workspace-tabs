@@ -2,13 +2,27 @@ package com.abapblog.verticaltabs.tree.nodes;
 
 import org.eclipse.swt.graphics.Image;
 
+/** A virtual folder. Its identity and content live in the WorkspaceModel; this is only the tree's view of it. */
 public class GroupNode extends TreeNode implements Comparable<GroupNode> {
-	private static int nextGroupNumber = 0;
-	private static Integer biggestIndex = Integer.valueOf(9999);
+	private final String folderId;
+	private String color;
 
-	public GroupNode(String title, Image image) {
+	public GroupNode(String folderId, String title, Image image) {
 		super(title, image, title);
-		setSortIndex(getNextSortIndex());
+		this.folderId = folderId;
+	}
+
+	public String getFolderId() {
+		return folderId;
+	}
+
+	/** "#RRGGBB" or null. */
+	public String getColor() {
+		return color;
+	}
+
+	public void setColor(String color) {
+		this.color = color;
 	}
 
 	@Override
@@ -37,20 +51,6 @@ public class GroupNode extends TreeNode implements Comparable<GroupNode> {
 	}
 
 	@Override
-	public void pin() {
-		super.pin();
-	}
-
-	public static String getNextGroupName() {
-		return "Group " + getNextGroupNumber();
-	}
-
-	private static int getNextGroupNumber() {
-		nextGroupNumber += 1;
-		return nextGroupNumber;
-	}
-
-	@Override
 	public String getTooltip() {
 		return super.getTitle();
 	}
@@ -59,11 +59,6 @@ public class GroupNode extends TreeNode implements Comparable<GroupNode> {
 	public void setTitle(String title) {
 		super.setTitle(title);
 		super.setTooltip(title);
-	}
-
-	public static Integer getNextSortIndex() {
-		biggestIndex += 1;
-		return biggestIndex;
 	}
 
 	@Override

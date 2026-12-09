@@ -24,6 +24,9 @@ public class PreferenceInitilizer extends AbstractPreferenceInitializer {
 		store.setDefault(PreferenceConstants.SELECT_ACTIVE_TAB_IN_TREE, true);
 		store.setDefault(PreferenceConstants.SHOW_ONLY_DIRTY_EDITORS, false);
 		store.setDefault(PreferenceConstants.LING_WITH_PROJECT, false);
+		store.setDefault(PreferenceConstants.HOVER_ENABLED, true);
+		store.setDefault(PreferenceConstants.HOVER_DELAY_MS, 350);
+		store.setDefault(PreferenceConstants.HOVER_LINES, 30);
 		initializeColumnVisibilityAndSorting(store);
 	}
 
