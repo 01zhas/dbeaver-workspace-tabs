@@ -11,10 +11,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 21}
       - uses: actions/cache@v4
-        with: {path: ~/dbeaver, key: dbeaver-ce-linux-x64-latest-v1}
-      - name: Get DBeaver CE (build input only)
+        with: {path: ~/dbeaver, key: dbeaver-ce-26.2.4-linux-x64}
+      - name: Get DBeaver CE 26.2.4 (build input only)
         run: |
-          [ -d ~/dbeaver ] || { curl -fsSL https://dbeaver.io/files/dbeaver-ce-latest-linux.gtk.x86_64.tar.gz | tar xz -C ~; }
+          [ -d ~/dbeaver ] || { curl -fsSL https://github.com/dbeaver/dbeaver/releases/download/26.2.4/dbeaver-ce-26.2.4-linux-x86_64.tar.gz | tar xz -C ~; }
           echo "DBEAVER_PLUGIN_DIR=$HOME/dbeaver/plugins" >> "$GITHUB_ENV"
       - name: Fetch JUnit
         run: ./tools/fetch-junit.sh
