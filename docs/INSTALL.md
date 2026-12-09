@@ -1,6 +1,15 @@
 # Install and migrate
 
-1. DBeaver: Help > Install New Software > Add > Archive, choose `workspace-tabs-update-site-1.0.0.<qualifier>.zip`.
+## Which download?
+| File | Use when |
+|---|---|
+| Update site `https://01zhas.github.io/dbeaver-workspace-tabs/update/` | Online install and updates (recommended). |
+| `workspace-tabs-<version>.zip` (**Standard**) | You want a file install that also adds the update site for later updates. |
+| `workspace-tabs-<version>-portable.zip` (**Portable, offline**) | No or restricted Internet. Installs, upgrades and rolls back from the file alone and adds no update site. |
+
+Standard and Portable carry the same plug-in; only the update-site reference differs. Check downloads against `SHA256SUMS.txt`.
+
+1. DBeaver: Help > Install New Software > Add > Archive, choose the ZIP. For the Portable ZIP also clear "Contact all update sites during install to find required software" so the installer reads only the file.
 2. Select "Workspace Tabs" and finish; restart DBeaver.
 3. Open the view: Window > Show View > Workspace Tabs.
 

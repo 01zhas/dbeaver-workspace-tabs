@@ -15,15 +15,11 @@ across names, folders, connections and SQL text. It is a fork of the Vertical Ta
       Copyright (c) 2023 Lukasz Pegiel (abapblog.com) and contributors; modifications (c) 2026 the fork's contributors
    </copyright>
 
-   <license url="https://github.com/01zhas/dbeaver-workspace-tabs/blob/main/LICENSE">
+   <license>
       MIT License. Copyright (c) 2023 Lukasz Pegiel; modifications by the fork's contributors under the same license.
 See the LICENSE and NOTICE files of the project.
    </license>
 
-   <url>
-      <update label="Workspace Tabs Update Site" url="https://01zhas.github.io/dbeaver-workspace-tabs/update/"/>
-      <discovery label="Source, issues and releases" url="https://github.com/01zhas/dbeaver-workspace-tabs"/>
-   </url>
 
    <plugin
          id="com.abapblog.verticaltabs"

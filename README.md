@@ -23,7 +23,7 @@ A fork of [Vertical Tabs](https://github.com/fidley/VerticalTabs) by Łukasz Pę
 ## Install
 Supported: DBeaver Community 26.2.x (tested on 26.2.4). Details and migration: [docs/INSTALL.md](docs/INSTALL.md).
 
-Help > Install New Software > Add, location `https://01zhas.github.io/dbeaver-workspace-tabs/update/`, select **Workspace Tabs**. Or install the ZIP from the [Releases](https://github.com/01zhas/dbeaver-workspace-tabs/releases) page via Add > Archive. Verify the download against `SHA256SUMS.txt`.
+Help > Install New Software > Add, location `https://01zhas.github.io/dbeaver-workspace-tabs/update/`, select **Workspace Tabs**. Or download from [Releases](https://github.com/01zhas/dbeaver-workspace-tabs/releases) and use Add > Archive: the **Standard** ZIP also adds the update site; the **Portable** ZIP is fully offline and adds nothing. Verify downloads against `SHA256SUMS.txt`.
 
 ## Keyboard
 | Key | Action |

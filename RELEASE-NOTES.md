@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.0.0-beta.2 (pre-release)
+
+Adds a Portable (offline) ZIP next to the Standard ZIP; no functional change.
+
 ## 1.0.0-beta.1 (pre-release)
 
 First release of the DBeaver Workspace Tabs fork of Vertical Tabs.
