@@ -50,6 +50,34 @@ public class Icons {
 		return img;
 	}
 
+	private static final java.util.Map<Image, Image> STABLE = java.util.Collections
+			.synchronizedMap(new java.util.WeakHashMap<>());
+
+	/**
+	 * A copy of an editor's title image that this plug-in owns. Editors dispose and replace their own images
+	 * (on rename, connection change, close) while a tree row may still be painting the old one; a copy held by the
+	 * registry (equal pixels share one copy) can never be disposed under the tree.
+	 */
+	public static Image stable(Image source) {
+		if (source == null || source.isDisposed()) {
+			return null;
+		}
+		Image cached = STABLE.get(source);
+		if (cached != null && !cached.isDisposed()) {
+			return cached;
+		}
+		org.eclipse.swt.graphics.ImageData data = source.getImageData();
+		String key = "title:" + data.width + "x" + data.height + ":" + java.util.Arrays.hashCode(data.data) + ":"
+				+ (data.alphaData == null ? 0 : java.util.Arrays.hashCode(data.alphaData)) + ":" + data.transparentPixel;
+		Image copy = registry.get(key);
+		if (copy == null) {
+			registry.put(key, new Image(source.getDevice(), data));
+			copy = registry.get(key);
+		}
+		STABLE.put(source, copy);
+		return copy;
+	}
+
 	private boolean isRegistryEmpty() {
 		return registry.get(ICON_PROJECT) == null;
 	}

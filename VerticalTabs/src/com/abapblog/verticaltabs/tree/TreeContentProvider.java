@@ -283,6 +283,15 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 	}
 
 	private void addOpenOrActivatedEditor(IWorkbenchPartReference partRef) {
+		long t0 = System.nanoTime();
+		try {
+			addOpenOrActivatedEditor0(partRef);
+		} finally {
+			com.abapblog.verticaltabs.workspace.Metrics.record("activation", System.nanoTime() - t0);
+		}
+	}
+
+	private void addOpenOrActivatedEditor0(IWorkbenchPartReference partRef) {
 		com.abapblog.verticaltabs.workspace.SqlPreview.hide();
 		boolean partInTabs = false;
 		if (partRef instanceof IEditorReference) {
@@ -411,6 +420,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 
 	private static void flush() {
 		flushScheduled = false;
+		long t0 = System.nanoTime();
 		TreeViewer tv = treeViewer;
 		if (tv == null || tv.getControl().isDisposed()) {
 			return;
@@ -442,6 +452,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 			containersToRefresh.clear();
 			nodesToUpdate.clear();
 			c.setRedraw(true);
+			com.abapblog.verticaltabs.workspace.Metrics.record("treeUpdate", System.nanoTime() - t0);
 		}
 	}
 

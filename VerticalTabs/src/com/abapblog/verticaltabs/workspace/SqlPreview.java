@@ -177,6 +177,7 @@ public final class SqlPreview {
 	}
 
 	private void render(TabNode node, TreeItem item, String text, boolean truncated) {
+		long t0 = System.nanoTime();
 		close();
 		Shell parent = tree.getShell();
 		popup = new Shell(parent, SWT.TOOL | SWT.ON_TOP | SWT.NO_FOCUS);
@@ -233,6 +234,7 @@ public final class SqlPreview {
 		position(item);
 		shownFor = node;
 		popup.setVisible(true); // never open(): that could take focus away from the user's editor
+		Metrics.record("hoverRender", System.nanoTime() - t0);
 	}
 
 	private void position(TreeItem item) {

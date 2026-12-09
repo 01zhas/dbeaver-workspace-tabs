@@ -141,6 +141,25 @@ public final class WorkspaceService {
 		model.renameTabKey(oldKey, newKey);
 	}
 
+	private final Map<String, String> pendingRenames = new HashMap<>();
+
+	/** A rename waits for the editor to be saved (a file move would discard unsaved text). */
+	public void setPendingRename(String key, String fileName) {
+		pendingRenames.put(key, fileName);
+	}
+
+	public String takePendingRename(String key) {
+		return pendingRenames.remove(key);
+	}
+
+	public boolean hasPendingRename(String key) {
+		return pendingRenames.containsKey(key);
+	}
+
+	public int trackedCount() {
+		return tracked.size();
+	}
+
 	public IDocument documentFor(String key) {
 		Tracked t = tracked.get(key);
 		return t == null ? null : t.document;

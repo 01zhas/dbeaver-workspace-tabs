@@ -9,6 +9,7 @@ import org.eclipse.e4.ui.model.application.ui.basic.impl.PartImpl;
 import org.eclipse.e4.ui.model.application.ui.basic.impl.PartSashContainerImpl;
 import org.eclipse.e4.ui.workbench.IPresentationEngine;
 import org.eclipse.jface.preference.IPreferenceStore;
+import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.IEditorInput;
 import org.eclipse.ui.IEditorPart;
@@ -360,6 +361,10 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 		ws.updateMeta(key, editorReference);
 		ws.setTitle(key, getOriginalTitle());
 		TreeContentProvider.refreshNode(this); // label only: no structural refresh
+		if (propId == IWorkbenchPartConstants.PROP_DIRTY && !isDirtyEditor()
+				&& WorkspaceService.get().hasPendingRename(key)) {
+			com.abapblog.verticaltabs.workspace.RenameService.runPending(this);
+		}
 	}
 
 	@Override
@@ -377,6 +382,12 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 	public void unpin() {
 		pinned = false;
 		WorkspaceService.get().model().setPinned(key, false);
+	}
+
+	@Override
+	public void setImage(Image image) {
+		Image own = com.abapblog.verticaltabs.icons.Icons.stable(image);
+		super.setImage(own != null ? own : image);
 	}
 
 	public void updateFromEditorReferenece() {

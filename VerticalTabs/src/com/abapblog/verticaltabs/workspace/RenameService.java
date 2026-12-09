@@ -78,8 +78,35 @@ public final class RenameService {
 			MessageDialog.openError(Display.getDefault().getActiveShell(), "Rename script", problem);
 			return;
 		}
+		if (node.isDirtyEditor()) {
+			// Moving the file under an editor with unsaved text makes Eclipse reload the document from disk
+			// and the unsaved SQL is gone (verified in DBeaver). So: show the new name now, rename the file on save.
+			node.setManualTitle(name);
+			WorkspaceService.get().setPendingRename(node.getKey(), target);
+			return;
+		}
+		move(node, file, target);
+	}
+
+	/** Called when an editor became clean (saved): performs a rename that was waiting for it. */
+	public static void runPending(TabNode node) {
+		String target = WorkspaceService.get().takePendingRename(node.getKey());
+		IFile file = fileOf(node);
+		if (target == null || file == null || node.isDirtyEditor()) {
+			return;
+		}
+		if (file.getParent().findMember(target) != null) {
+			MessageDialog.openError(Display.getDefault().getActiveShell(), "Rename script",
+					"The script was saved, but a file named \"" + target + "\" already exists in its folder, so the file keeps its name \""
+							+ file.getName() + "\" and the new name stays as a display name.");
+			return;
+		}
+		move(node, file, target);
+	}
+
+	private static void move(TabNode node, IFile file, String target) {
 		IPath newPath = file.getParent().getFullPath().append(target);
-		String oldKey = node.getKey();
+		org.eclipse.jface.text.ITextSelection selection = selectionOf(node);
 		WorkspaceJob job = new WorkspaceJob("Rename script") {
 			@Override
 			public IStatus runInWorkspace(IProgressMonitor monitor) throws CoreException {
@@ -96,12 +123,41 @@ public final class RenameService {
 								"The script could not be renamed: " + event.getResult().getMessage());
 					} else {
 						node.setManualTitle(null); // the real name replaces any alias
+						restoreSelection(node, selection);
 					}
 				});
 			}
 		});
 		job.setUser(false);
 		job.schedule();
+	}
+
+	private static org.eclipse.jface.text.ITextSelection selectionOf(TabNode node) {
+		try {
+			if (node.getEditorReference().getPart(false) instanceof org.eclipse.ui.texteditor.ITextEditor te
+					&& te.getSelectionProvider().getSelection() instanceof org.eclipse.jface.text.ITextSelection s) {
+				return s;
+			}
+		} catch (RuntimeException e) {
+			// no selection to keep
+		}
+		return null;
+	}
+
+	/** The editor switches to the new file input; put the caret back where the user had it. */
+	private static void restoreSelection(TabNode node, org.eclipse.jface.text.ITextSelection s) {
+		if (s == null) {
+			return;
+		}
+		Display.getDefault().timerExec(250, () -> {
+			try {
+				if (node.getEditorReference().getPart(false) instanceof org.eclipse.ui.texteditor.ITextEditor te) {
+					te.selectAndReveal(s.getOffset(), s.getLength());
+				}
+			} catch (RuntimeException e) {
+				// editor closed meanwhile
+			}
+		});
 	}
 
 	private static IFile fileOf(TabNode node) {

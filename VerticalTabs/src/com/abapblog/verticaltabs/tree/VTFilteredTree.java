@@ -40,6 +40,7 @@ public class VTFilteredTree extends FilteredTree {
 				if (text == null) {
 					return Status.OK_STATUS;
 				}
+				long t0 = System.nanoTime();
 				boolean initial = initialText != null && initialText.equals(text);
 				boolean searching = !initial && !text.isBlank();
 				getPatternFilter().setPattern(searching ? text : null);
@@ -57,6 +58,7 @@ public class VTFilteredTree extends FilteredTree {
 					TreeContentProvider.setTrackExpansion(true);
 					redrawFalseControl.setRedraw(true);
 				}
+				com.abapblog.verticaltabs.workspace.Metrics.record("search", System.nanoTime() - t0);
 				return Status.OK_STATUS;
 			}
 		};
