@@ -50,6 +50,7 @@ Full method and raw logs: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 ## Known limitations
 - Search p95 at 500 editors is 106 ms (target 100); activation at 500 editors is 19.6 ms (target 20).
 - Not verified: Windows, native macOS, a real mouse drag-and-drop gesture, dark theme, SQL Ghost Text side by side, DBeaver versions other than 26.2.4.
+- DBeaver 26.3.0 is not supported or tested ([#11](https://github.com/01zhas/dbeaver-workspace-tabs/issues/11)).
 - Escape did not hide the preview in one test with the view maximized.
 - The "Cl"/"Pin" columns and a `<none>` connection label come from upstream's layout.
 See [open issues](https://github.com/01zhas/dbeaver-workspace-tabs/issues).
