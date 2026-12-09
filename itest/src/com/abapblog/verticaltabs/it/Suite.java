@@ -1199,6 +1199,11 @@ final class Suite {
 			shot("v-maximized");
 			var tb = findToolbar();
 			check(layoutOk(tb), "layout broken when maximized: " + layoutReport(tb));
+			int sum = 0;
+			for (var col : tree().getColumns()) {
+				sum += col.getWidth();
+			}
+			check(Math.abs(sum - tree().getClientArea().width) <= 2, "columns do not fill the maximized list: " + sum + " vs " + tree().getClientArea().width);
 			page.setPartState(vr, IWorkbenchPage.STATE_RESTORED);
 			pump(600);
 			check(layoutOk(findToolbar()), "layout broken after restore");

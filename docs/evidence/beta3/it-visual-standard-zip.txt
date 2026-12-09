@@ -1,0 +1,31 @@
+# phase visual  OpenJDK 64-Bit Server VM Linux aarch64
+info sash child PartSashContainerImpl id=null data=2500 rendered=true visible=true widget=Rectangle
+info sash child PartSashContainerImpl id=null data=7500 rendered=true visible=true widget=Rectangle
+info sidebar width 299
+info palette(prod)=Palette[fill=Color {252, 227, 227, 255}, hot=Color {254, 250, 250, 255}, outline=Color {240, 114, 114, 255}, selected=Color {250, 207, 207, 255}] err=null
+PASS visual: open scripts of differently colored connections; view in the left sidebar (2101 ms)
+info light-unselected col_dev: native tab scrolled out of view, skipped; col_test: native tab scrolled out of view, skipped; col_prod: native tab RGB {252, 227, 227} vs vertical row RGB {252, 227, 227} OK; col_custom: native tab RGB {204, 214, 213} vs vertical row RGB {204, 214, 213} OK; 
+PASS connection colors: unselected rows equal native unselected tabs (light theme) (1024 ms)
+info active col_prod: native RGB {250, 207, 207} vertical RGB {250, 207, 207}
+info active col_custom: native RGB {0, 150, 136} vertical RGB {0, 150, 136}
+PASS connection colors: active row equals the active native tab (1524 ms)
+info short-hover size 242x83 list Rectangle {0, 0, 299, 312}
+PASS compact hover: short script (1234 ms)
+info long-hover size 442x203
+PASS compact hover: long script is capped (2105 ms)
+PASS hover: switching rows quickly leaves one preview, none after leaving (2349 ms)
+info width 640 actual 640: view=Rectangle {2, 116, 640, 402} filter=Rectangle {2, 116, 640, 30} toolbar=Rectangle {384, 84, 160, 31} toolbarVisible=true toolbarItems=5 hbar=false
+info width 480 actual 480: view=Rectangle {2, 147, 480, 371} filter=Rectangle {2, 147, 480, 30} toolbar=Rectangle {288, 116, 160, 31} toolbarVisible=true toolbarItems=5 hbar=false
+info width 320 actual 319: view=Rectangle {2, 147, 319, 371} filter=Rectangle {2, 147, 319, 30} toolbar=Rectangle {127, 116, 160, 31} toolbarVisible=true toolbarItems=5 hbar=false
+info width 240 actual 239: view=Rectangle {2, 147, 239, 371} filter=Rectangle {2, 147, 239, 30} toolbar=Rectangle {47, 116, 160, 31} toolbarVisible=true toolbarItems=5 hbar=false
+info width 200 actual 199: view=Rectangle {2, 150, 199, 368} filter=Rectangle {2, 150, 199, 30} toolbar=Rectangle {7, 119, 160, 31} toolbarVisible=true toolbarItems=5 hbar=false
+info width 160 actual 159: view=Rectangle {2, 184, 159, 334} filter=Rectangle {2, 184, 159, 30} toolbar=Rectangle {2, 119, 159, 31} toolbarVisible=true toolbarItems=5 hbar=false
+info width 120 actual 118: view=Rectangle {2, 184, 118, 334} filter=Rectangle {2, 184, 118, 30} toolbar=Rectangle {2, 119, 118, 34} toolbarVisible=true toolbarItems=5 hbar=false
+PASS layout: sidebar width sweep (120..640) (5454 ms)
+info resize loop 3829 ms; view=Rectangle {2, 150, 299, 368} filter=Rectangle {2, 150, 299, 30} toolbar=Rectangle {107, 119, 160, 31} toolbarVisible=true toolbarItems=5 hbar=false
+PASS layout: continuous and rapid resizing, then restore (4197 ms)
+PASS layout: maximize and restore the view (1664 ms)
+PASS states: nested folders, search, inline rename, unsaved (5244 ms)
+info dark-unselected col_dev: native tab scrolled out of view, skipped; col_test: native tab scrolled out of view, skipped; col_prod: native tab scrolled out of view, skipped; col_custom: native tab RGB {21, 97, 92} vs vertical row RGB {21, 97, 92} OK; 
+PASS dark theme: colors still equal the native tabs (7636 ms)
+# DONE failures=0

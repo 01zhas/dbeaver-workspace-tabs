@@ -1,5 +1,8 @@
 # Release notes
 
+## 1.0.0-beta.3 (pre-release)
+Native look and layout stabilization of beta.2. See CHANGELOG.md and docs/EVIDENCE.md (beta.3 section) for results, before/after screenshots and known limitations. Three changes: (1) rows are colored exactly like DBeaver's native colored editor tabs, (2) the hover preview is a compact tooltip, (3) the view and toolbar adapt to the sidebar width (name column flexes, toolbar reduced to icon actions, filter toggles moved to the view menu). Unchanged: folders, drag and drop, rename, search, persistence. Install as before (Portable or Standard ZIP, or the update site). Still a pre-release; not a stable 1.0.0.
+
 ## 1.0.0-beta.2 (pre-release)
 
 Adds a Portable (offline) ZIP next to the Standard ZIP; no functional change.

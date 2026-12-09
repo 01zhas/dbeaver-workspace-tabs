@@ -146,7 +146,10 @@ public class VTView extends ViewPart {
 		// compact, native-looking list: no header, no grid lines, no horizontal scrolling (the name column flexes)
 		tree.setHeaderVisible(false);
 		tree.setLinesVisible(false);
-		tree.addListener(SWT.Resize, e -> fitNameColumn());
+		tree.addListener(SWT.Resize, e -> {
+			fitNameColumn();
+			tree.getDisplay().asyncExec(VTView::fitNameColumn); // the client area can still be stale during maximize/restore
+		});
 		TreeMouseHandler treeMouseHandler = new TreeMouseHandler();
 		tree.addMouseListener(treeMouseHandler);
 		tree.addKeyListener(new TreeKeyListener());

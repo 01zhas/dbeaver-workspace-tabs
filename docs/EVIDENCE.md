@@ -29,3 +29,33 @@ At 500 editors search p95 (106 ms) misses the 100 ms target and activation p95 (
 
 ## Not verified
 Windows and native macOS or native Linux x86_64 runs; a real mouse-driven drag-and-drop test (model-level moves and the DnD validation logic are covered, the SWT gesture is not); dark theme rendering; SQL Ghost Text compatibility run; DBeaver versions other than 26.2.4; hover Escape while the view is maximized (see issues).
+
+
+---
+
+# beta.3 stabilization evidence (1.0.0-beta.3)
+Same environment as above (DBeaver CE 26.2.4, Linux aarch64, Xvfb, `--network none`). Raw logs and screenshots: `docs/evidence/beta3/` (before/after shots in `docs/evidence/beta3/` and `docs/evidence/beta3/before/`; the "before" run is a beta.2 build driven by the same harness, whose assertions for the new behavior failed as expected).
+
+## Results
+| Suite | Result |
+|---|---|
+| Unit tests | 35/35 |
+| Integration main / restart / corrupt | all pass (0 failures) |
+| Integration `visual` (new) | 0 failures: native-vs-vertical color parity (light, dark; unselected and active), hover geometry (short 242x83, long 442x203 px, outside list, one popup, gone after leave), width sweep 640/480/320/240/200/160/120 px (no sideways overflow, filter field usable, toolbar not clipped), 150-step resize storm, maximize/restore (columns fill the list), nested folders, search, inline rename, unsaved marker, dark theme |
+| Bench 10 / 100 editors | complete |
+| Bench 50 editors | complete |
+| Bench 500 editors | **partial**: open (230 s) and activation (p50 11.5 / p95 20.2 ms) completed; tree update, search and hover at 500 did not finish; the run stalled and was stopped. Not verified for beta.3; beta.1 numbers above remain the only 500-editor figures for those operations |
+
+## Performance, beta.3 vs beta.2 (ms; p50 / p95)
+| Editors | Activation | Tree update | Search | Hover render |
+|---|---|---|---|---|
+| 10 | 0.19 / 0.42 (was 0.16 / 0.34) | 5.1 / 11.6 (5.0 / 6.7) | 1.7 / 3.8 (1.7 / 3.9) | 20.9 / 43.6 (15.3 / 25.5) |
+| 100 | 0.25 / 1.08 (0.25 / 0.43) | 5.1 / 34.8 (3.6 / 6.0) | 11.9 / 24.4 (9.1 / 21.0) | 39.5 / 56.1 (11.9 / 24.3) |
+
+Hover render is slower (the tooltip now builds a header and highlighted text widget; still well under the 100 ms target) and tree-update p95 at 100 editors rose from 6 to 35 ms (row painting with colors; under the 50 ms target). Single runs on a shared Docker VM with other workloads: indicative only.
+
+## Verified / not verified
+Verified: Linux aarch64, DBeaver CE 26.2.4, GTK/Xvfb, light and the DBeaver dark theme. Not verified: Windows, native macOS, x86_64, high-DPI/display scaling (no scaling run was made), real pointer-driven sash dragging (the sidebar width was changed through the E4 sash weights, as dragging does), real pointer drag and drop, DBeaver other than 26.2.4, SQL Ghost Text coexistence, live recoloring after editing a connection's color in the dialog (the listener is implemented; not exercised), the three install paths for beta.3 (see release notes on GitHub for what was checked).
+
+## Independent visual review
+A separate review agent inspected the 19 real screenshots: no P0. Findings and disposition: below 200 px DBeaver itself collapses the stack header and the toolbar's overflow wraps onto a second row, rows are truncated (limitation, below 200 px the sidebar is not practical); close "X" is always visible (inherited from Vertical Tabs, unchanged); dirty marker is a literal "*" (inherited); the short hover is about 240 px wide because it adapts to content (the 350-450 px range applies to longer scripts; this deviates from the brief); the list does not right-align the close column when maximized (fixed after the review; asserted in the `visual` phase).

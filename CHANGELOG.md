@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.3
+Native look and layout stabilization.
+- **Connection colors:** rows reproduce DBeaver's own colored editor tabs. The color comes from the same resolution (connection color, then connection type), is blended with the same arithmetic as `DBeaverCTabFolderRenderer` (unselected: tinted fill, hover: lighter, selected: the connection color), and follows the light/dark theme. It updates when connections or colors change. Verified pixel-equal to the native tabs in the real-DBeaver integration test (light and dark). No dots, strips or custom palette.
+- **Hover preview:** a compact IDE-style tooltip (about 440 x 200 px at most, 8 lines, minimal header, theme colors and native SQL highlighting, "N more lines" indicator), 500 ms delay, placed beside the list, no flicker between rows, never activates, connects or runs anything.
+- **Layout:** the name column now flexes with the view; fixed wide columns and the table header (the cause of sideways scrolling and clipping) are gone; the toolbar keeps only icon actions (New folder, Undo, Expand, Collapse, Sort) and the filter toggles moved to the view menu, so the toolbar fits narrow sidebars. Verified from 640 down to 120 px, continuous resizing, maximize/restore.
+- Integration test harness: new `visual` phase (colored connections, sidebar width sweep, resize storm, hover geometry, dark theme, screenshots).
+
 ## 1.0.0-beta.2
 Adds the Portable (offline) ZIP next to the Standard ZIP; feature carries no remote URLs. No functional change.
 

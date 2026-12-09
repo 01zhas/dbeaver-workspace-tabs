@@ -1,0 +1,23 @@
+# phase main  OpenJDK 64-Bit Server VM Linux aarch64
+PASS view opens with a tree (140 ms)
+PASS open scripts appear as tabs, tracked by file key (1378 ms)
+PASS create nested folders (empty folder allowed) and see counts (3328 ms)
+PASS folders are virtual: files untouched, editors stay open (407 ms)
+PASS undo restores a deleted folder with its scripts (417 ms)
+PASS invalid move (folder into its own subfolder) is rejected (0 ms)
+info dirty-rename: sameEditor=true docSame=true caret 22->22 undoAvailable=true dirty=false title=<none> it_a_renamed
+PASS rename a dirty script: new name shows at once, nothing unsaved is lost, file renamed after save (1527 ms)
+info clean-rename: caret=10 docSame=true undoAvailable=true
+PASS rename a clean script keeps caret, content and connection (undo history reported) (734 ms)
+PASS inline rename: double-click path starts editing, name pre-selected, Enter commits (636 ms)
+PASS inline rename: Escape cancels and changes nothing (1021 ms)
+PASS rename rejects an existing name and illegal characters without touching anything (0 ms)
+PASS script without a file gets a persistent display alias (1062 ms)
+info before-esc showing=false treeFocus=true active=Tree {} [layout=null]
+PASS hover preview: shows unsaved SQL, never activates or connects (4258 ms)
+PASS search: SQL text of a script in a collapsed folder; clearing restores expansion (4039 ms)
+PASS search: unsaved edit, folder name, connection name (1538 ms)
+PASS rapid open/close cycles leave no stale nodes or listeners (8899 ms)
+PASS standard DBeaver content assist still works with the plug-in loaded (304 ms)
+PASS prepare persistent state for restart (2509 ms)
+# DONE failures=0

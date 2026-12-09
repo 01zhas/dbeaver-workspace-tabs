@@ -5,9 +5,14 @@
 Organize dozens or hundreds of open SQL editors in DBeaver: nested folders, inline rename, hover preview of the real SQL, instant search.
 A fork of [Vertical Tabs](https://github.com/fidley/VerticalTabs) by Łukasz Pęgiel (MIT). Independent of SQL Ghost Text.
 
-**Status: 1.0.0-beta.1 (pre-release).** See [known limitations](#known-limitations).
+**Status: 1.0.0-beta.3 (pre-release).** See [known limitations](#known-limitations).
 
 ![Demo: folders, hover preview, search](docs/media/demo.gif)
+
+## Native connection colors
+Rows use the same colors as DBeaver\'s own editor tabs (connection color, else connection type color; light and dark; hover and selected states) and update live. No extra dots or strips. The integration test compares pixels of the native tab and the vertical row.
+
+![Native tabs next to vertical rows, colored by connection](docs/media/colors.png)
 
 ## Features
 | | |
@@ -15,7 +20,7 @@ A fork of [Vertical Tabs](https://github.com/fidley/VerticalTabs) by Łukasz Pę
 | Virtual nested folders | Create from the toolbar or context menu, rename, delete, color, expand/collapse, tab counts. Nothing moves on disk; deleting a folder moves its tabs to the parent and closes nothing. |
 | Drag and drop | Move one or many tabs and folders, no modifier key, manual order. Cycles are rejected. |
 | Inline rename | Single click activates, double click or F2 edits in place, Enter confirms, Escape cancels. Saved scripts are renamed through the Eclipse resource API; consoles get a persistent alias. Unsaved SQL, caret, undo history and connection are kept: for an editor with unsaved changes the new name shows at once and the file is renamed on save. |
-| SQL hover preview | After 350 ms (configurable) shows script, connection, dirty state and highlighted SQL from the live document, including unsaved edits. Never activates the editor, runs SQL or touches a database. Hides on Escape, pointer exit or activation. |
+| SQL hover preview | After 500 ms (configurable) a compact IDE-style tooltip (at most about 440 x 200 px, 8 lines, "N more lines" indicator) shows script, connection, dirty state and highlighted SQL from the live document, including unsaved edits. Never activates the editor, runs SQL or touches a database. Hides on Escape, pointer exit, scroll or activation. |
 | Instant search | Case-insensitive substring over names, aliases, SQL text, folders and connection names (this also finds schema/table identifiers in SQL). Includes collapsed folders and unsaved text; clearing restores the previous expansion. |
 | Persistence | Order, folders, aliases, pins and expansion survive restarts; stable editor identity; atomic writes with backup; corrupt state is quarantined; upstream Vertical Tabs settings are migrated. |
 | Undo | Undo/redo for organization actions. |
@@ -48,8 +53,10 @@ Real DBeaver 26.2.4, Docker/Xvfb on an M3 Pro, 11 CPUs. p95 in ms:
 Full method and raw logs: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Known limitations
-- Search p95 at 500 editors is 106 ms (target 100); activation at 500 editors is 19.6 ms (target 20).
-- Not verified: Windows, native macOS, a real mouse drag-and-drop gesture, dark theme, SQL Ghost Text side by side, DBeaver versions other than 26.2.4.
+- Search p95 at 500 editors was 106 ms in beta.1 (target 100); not re-measured in beta.3.
+- Not verified: Windows, native macOS, x86_64, high-DPI scaling, a real mouse drag-and-drop gesture, SQL Ghost Text side by side, DBeaver versions other than 26.2.4. Light and DBeaver dark theme are verified on Linux.
+- Below about 200 px sidebar width DBeaver collapses the stack header and the toolbar wraps; rows are truncated. Use 240 px or wider.
+- beta.3 performance at 500 editors was only partly measured (open and activation); see docs/EVIDENCE.md.
 - DBeaver 26.3.0 is not supported or tested ([#11](https://github.com/01zhas/dbeaver-workspace-tabs/issues/11)).
 - Escape did not hide the preview in one test with the view maximized.
 - The "Cl"/"Pin" columns and a `<none>` connection label come from upstream's layout.

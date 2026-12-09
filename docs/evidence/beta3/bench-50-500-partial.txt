@@ -1,0 +1,15 @@
+# phase bench  OpenJDK 64-Bit Server VM Linux aarch64
+metric size=50 openAllMs=3878 heapUsedMB=87
+PASS bench 50: open editors (4365 ms)
+metric size=50 activation samples=150 p50=0.21ms p95=0.32ms p99=0.39ms max=0.52ms
+PASS bench 50: tab activation overhead (14133 ms)
+info treeUpdate moved=20 known=20 samples=30
+metric size=50 treeUpdate samples=30 p50=3.68ms p95=11.12ms p99=11.29ms max=11.29ms
+PASS bench 50: tree update (move 20 tabs into a folder, 30 times) (5029 ms)
+metric size=50 search samples=41 p50=5.36ms p95=13.46ms p99=40.08ms max=40.08ms
+PASS bench 50: search after debounce (13339 ms)
+info hover shown=30 rows=50
+metric size=50 hoverRender samples=51 p50=28.05ms p95=41.42ms p99=59.12ms max=59.12ms
+PASS bench 50: hover preview render (24721 ms)
+metric size=50 heapAfterCloseMB=80
+PASS bench 50: memory after closing everything (3894 ms)

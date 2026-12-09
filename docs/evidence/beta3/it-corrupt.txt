@@ -1,0 +1,4 @@
+# phase corrupt  OpenJDK 64-Bit Server VM Linux aarch64
+info loadResult=RECOVERED_FROM_BACKUP folders=3
+PASS DBeaver started and the view works with a corrupt state file (549 ms)
+# DONE failures=0
