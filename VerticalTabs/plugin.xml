@@ -31,20 +31,11 @@
          </command>
          <command
                commandId="com.abapblog.verticaltabs.commands.undoOrganize"
+               icon="icons/undo_organize.png"
                label="Undo organization"
                style="push"
                tooltip="Undo the last folder or move action">
          </command>
-         <command
-               commandId="com.abapblog.verticaltabs.commands.onlyDirtyEditors"
-               icon="icons/only_dirty_editors.png"
-               label="Show only dirty editors"
-               style="toggle">
-         </command>
-         <separator
-               name="filterSeparator"
-               visible="true">
-         </separator>
          <command
                commandId="com.abapblog.verticaltabs.commands.expandAll"
                icon="icons/expand_all.gif"
@@ -59,6 +50,30 @@
                style="push"
                tooltip="Collapse All">
          </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.sort"
+               icon="icons/alphab_sort_co.gif"
+               label="Sort"
+               style="pulldown">
+            <parameter
+                  name="org.eclipse.ui.commands.radioStateParameter"
+                  value="Next">
+            </parameter>
+         </command>
+      </menuContribution>
+      <menuContribution
+            allPopups="false"
+            locationURI="menu:com.abapblog.verticaltabs.view">
+         <command
+               commandId="com.abapblog.verticaltabs.commands.onlyDirtyEditors"
+               icon="icons/only_dirty_editors.png"
+               label="Show only dirty editors"
+               style="toggle">
+         </command>
+         <separator
+               name="filterSeparator"
+               visible="true">
+         </separator>
          <separator
                name="sortAndGroupSeparator"
                visible="true">
@@ -74,16 +89,6 @@
                icon="icons/group_by_project.png"
                label="Group by project"
                style="toggle">
-         </command>
-         <command
-               commandId="com.abapblog.verticaltabs.commands.sort"
-               icon="icons/alphab_sort_co.gif"
-               label="Sort"
-               style="pulldown">
-            <parameter
-                  name="org.eclipse.ui.commands.radioStateParameter"
-                  value="Next">
-            </parameter>
          </command>
       </menuContribution>
       <menuContribution

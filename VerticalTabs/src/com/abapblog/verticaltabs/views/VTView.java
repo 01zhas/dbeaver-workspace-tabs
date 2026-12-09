@@ -23,8 +23,11 @@ import com.abapblog.verticaltabs.tree.CellEditingSupport;
 import com.abapblog.verticaltabs.tree.ColumnControlListener;
 import com.abapblog.verticaltabs.tree.Columns;
 import com.abapblog.verticaltabs.tree.FolderDoubleClickListener;
+import com.abapblog.verticaltabs.tree.RowPainter;
 import com.abapblog.verticaltabs.tree.Sorter;
 import com.abapblog.verticaltabs.tree.TreeContentProvider;
+import com.abapblog.verticaltabs.workspace.ConnectionColorEvents;
+import com.abapblog.verticaltabs.workspace.ConnectionColors;
 import com.abapblog.verticaltabs.tree.TreeDragAndDrop;
 import com.abapblog.verticaltabs.tree.TreeKeyListener;
 import com.abapblog.verticaltabs.tree.TreeMouseHandler;
@@ -66,6 +69,9 @@ public class VTView extends ViewPart {
 		createSorter(viewer);
 		new TreeDragAndDrop(viewer);
 		SqlPreview.install(viewer.getTree());
+		RowPainter.install(viewer.getTree());
+		ConnectionColorEvents.start(() -> RowPainter.refreshAll(viewer.getTree()));
+		fitNameColumn();
 		createMenuManager(viewer);
 		addDoubleClick(viewer);
 		addLinkedWithProjectFilter(viewer);
@@ -88,7 +94,7 @@ public class VTView extends ViewPart {
 	private static void createFilteredTreeViewer(Composite parent) {
 		if (filteredTree == null) {
 			TreePatternFilter filter = new TreePatternFilter();
-			filteredTree = new VTFilteredTree(parent, SWT.MULTI | SWT.FULL_SELECTION | SWT.H_SCROLL | SWT.V_SCROLL,
+			filteredTree = new VTFilteredTree(parent, SWT.MULTI | SWT.FULL_SELECTION | SWT.V_SCROLL,
 					filter, true, true);
 			addFilterListeners(filter);
 		}
@@ -137,8 +143,10 @@ public class VTView extends ViewPart {
 	}
 
 	private void setTreeProperties(Tree tree) {
-		tree.setHeaderVisible(true);
-		tree.setLinesVisible(true);
+		// compact, native-looking list: no header, no grid lines, no horizontal scrolling (the name column flexes)
+		tree.setHeaderVisible(false);
+		tree.setLinesVisible(false);
+		tree.addListener(SWT.Resize, e -> fitNameColumn());
 		TreeMouseHandler treeMouseHandler = new TreeMouseHandler();
 		tree.addMouseListener(treeMouseHandler);
 		tree.addKeyListener(new TreeKeyListener());
@@ -268,12 +276,14 @@ public class VTView extends ViewPart {
 		TreeColumn columnToHide = filteredTree.getViewer().getTree().getColumn(Columns.getInteger(column));
 		columnToHide.setWidth(0);
 		columnToHide.setResizable(false);
+		fitNameColumn();
 	}
 
 	public static void showColumn(Columns column) {
 		TreeColumn columnToShow = filteredTree.getViewer().getTree().getColumn(Columns.getInteger(column));
-		columnToShow.setWidth(getColumnWidth(column));
-		columnToShow.setResizable(true);
+		columnToShow.setWidth(column == Columns.NAME ? columnToShow.getWidth() : getColumnWidth(column));
+		columnToShow.setResizable(column != Columns.NAME);
+		fitNameColumn();
 	}
 
 	public static void changeColumnsVisibility() {
@@ -314,12 +324,37 @@ public class VTView extends ViewPart {
 		}
 	}
 
+	/** The name column takes whatever width the other visible columns leave, so no sidebar width needs a scrollbar. */
+	public static void fitNameColumn() {
+		if (filteredTree == null || filteredTree.getViewer().getTree().isDisposed()) {
+			return;
+		}
+		Tree tree = filteredTree.getViewer().getTree();
+		TreeColumn[] cols = tree.getColumns();
+		int name = Columns.getInteger(Columns.NAME);
+		if (cols.length <= name) {
+			return;
+		}
+		int others = 0;
+		for (int i = 0; i < cols.length; i++) {
+			if (i != name) {
+				others += cols[i].getWidth();
+			}
+		}
+		int width = Math.max(40, tree.getClientArea().width - others);
+		if (cols[name].getWidth() != width) {
+			cols[name].setWidth(width);
+		}
+	}
+
 	public static void changeColumnSequence() {
 		filteredTree.getViewer().getTree().setColumnOrder(Columns.getSortOrderForTreeViewer());
 	}
 
 	@Override
 	public void dispose() {
+		ConnectionColorEvents.stop();
+		ConnectionColors.reset();
 		VTView.filteredTree = null;
 		super.dispose();
 	}

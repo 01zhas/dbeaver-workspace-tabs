@@ -18,6 +18,7 @@ import org.eclipse.jface.text.IDocument;
 import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
@@ -75,6 +76,7 @@ final class Suite {
 			case "restart" -> restart();
 			case "corrupt" -> corrupt();
 			case "bench" -> bench();
+			case "visual" -> visual();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -670,19 +672,27 @@ final class Suite {
 		for (Shell s : display.getShells()) {
 			if (s.isVisible() && (s.getStyle() & SWT.TOOL) != 0) {
 				StringBuilder b = new StringBuilder();
-				for (org.eclipse.swt.widgets.Control c : s.getChildren()) {
-					if (c instanceof org.eclipse.swt.custom.StyledText st) {
-						b.append(st.getText());
-					} else if (c instanceof org.eclipse.swt.widgets.Label l) {
-						b.append(l.getText()).append('\n');
-					}
-				}
+				collectText(s, b);
 				if (b.length() > 0) {
 					return b.toString();
 				}
 			}
 		}
 		return "";
+	}
+
+	private static void collectText(org.eclipse.swt.widgets.Composite parent, StringBuilder b) {
+		for (org.eclipse.swt.widgets.Control c : parent.getChildren()) {
+			if (c instanceof org.eclipse.swt.custom.StyledText st) {
+				b.append(st.getText());
+			} else if (c instanceof org.eclipse.swt.custom.CLabel l) {
+				b.append(l.getText()).append('\n');
+			} else if (c instanceof org.eclipse.swt.widgets.Label l) {
+				b.append(l.getText()).append('\n');
+			} else if (c instanceof org.eclipse.swt.widgets.Composite comp) {
+				collectText(comp, b);
+			}
+		}
 	}
 
 	// ----------------------------------------------------------------- restart
@@ -884,5 +894,424 @@ final class Suite {
 	private void report(String name, int n) {
 		log(String.format("metric size=%d %s samples=%d p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms", n, name, Metrics.count(name),
 				Metrics.percentileMs(name, 50), Metrics.percentileMs(name, 95), Metrics.percentileMs(name, 99), Metrics.percentileMs(name, 100)));
+	}
+
+	// ------------------------------------------------------------------ visual / layout phase
+
+	private org.eclipse.e4.ui.workbench.modeling.EModelService models() {
+		return PlatformUI.getWorkbench().getService(org.eclipse.e4.ui.workbench.modeling.EModelService.class);
+	}
+
+	private org.eclipse.e4.ui.model.application.MApplication app() {
+		return PlatformUI.getWorkbench().getService(org.eclipse.e4.ui.model.application.MApplication.class);
+	}
+
+	/** Moves Workspace Tabs into the left sidebar stack (next to the navigator), where users keep it. */
+	private org.eclipse.e4.ui.model.application.ui.basic.MPartStack placeViewLeft() {
+		var ms = models();
+		var part = page.findViewReference(VTView.ID).getPart(true).getSite().getService(org.eclipse.e4.ui.model.application.ui.basic.MPart.class);
+		org.eclipse.e4.ui.model.application.ui.basic.MPartStack target = null;
+		for (var st : ms.findElements(app(), null, org.eclipse.e4.ui.model.application.ui.basic.MPartStack.class, null)) {
+			for (var child : st.getChildren()) {
+				if (child.getElementId() != null && child.getElementId().contains("databaseNavigator")) {
+					target = st;
+				}
+			}
+		}
+		check(part != null && target != null, "view or left stack not found");
+		org.eclipse.e4.ui.model.application.ui.basic.MStackElement movable = part.getCurSharedRef() != null ? part.getCurSharedRef() : part;
+		if ((Object) movable.getParent() != target) {
+			ms.move(movable, target);
+		}
+		target.setSelectedElement(movable);
+		pump(500);
+		return target;
+	}
+
+	/** Sets the width of the sidebar in pixels by changing the sash weights of the horizontal split, as dragging the sash does. */
+	private void setSidebarWidth(org.eclipse.e4.ui.model.application.ui.basic.MPartStack stack, int px) {
+		applySidebarWidth(stack, px);
+		pump(400);
+	}
+
+	private void setSidebarWidthFast(org.eclipse.e4.ui.model.application.ui.basic.MPartStack stack, int px) {
+		applySidebarWidth(stack, px);
+		pump(15);
+	}
+
+	@SuppressWarnings("unchecked")
+	private void applySidebarWidth(org.eclipse.e4.ui.model.application.ui.basic.MPartStack stack, int px) {
+		org.eclipse.e4.ui.model.application.ui.MUIElement child = stack;
+		org.eclipse.e4.ui.model.application.ui.MElementContainer<?> parent = child.getParent();
+		while ((Object) parent instanceof org.eclipse.e4.ui.model.application.ui.basic.MPartSashContainer sc && !sc.isHorizontal()) {
+			child = sc;
+			parent = child.getParent();
+		}
+		check(parent != null, "no horizontal split above the sidebar");
+		if (!sashDumped) {
+			sashDumped = true;
+			for (Object o : parent.getChildren()) {
+				var el = (org.eclipse.e4.ui.model.application.ui.MUIElement) o;
+				log("info sash child " + el.getClass().getSimpleName() + " id=" + el.getElementId() + " data=" + el.getContainerData()
+						+ " rendered=" + el.isToBeRendered() + " visible=" + el.isVisible() + " widget="
+						+ (el.getWidget() == null ? null : el.getWidget().getClass().getSimpleName()
+								+ (el.getWidget() instanceof Control w ? " " + w.getSize() : "")));
+			}
+		}
+		Control c = stackControl(stack);
+		int total = Math.max(400, c.getShell().getClientArea().width - 8);
+		int mine = Math.max(1, Math.min(9000, (int) ((long) px * 10000 / total)));
+		for (Object o : parent.getChildren()) {
+			var el = (org.eclipse.e4.ui.model.application.ui.MUIElement) o;
+			el.setContainerData(Integer.toString(el == child ? mine : 10000 - mine));
+		}
+		c.getParent().layout(true, true);
+	}
+
+	private Control stackControl(org.eclipse.e4.ui.model.application.ui.basic.MPartStack stack) {
+		return (Control) stack.getWidget();
+	}
+
+	/** True when the columns are wider than the visible area, i.e. the user would have to scroll sideways. */
+	private boolean overflowsSideways() {
+		int sum = 0;
+		for (var c : tree().getColumns()) {
+			sum += c.getWidth();
+		}
+		return sum > tree().getClientArea().width + 1;
+	}
+
+	private boolean sashDumped;
+
+	private int sidebarWidth() {
+		return VTView.getFilteredTree().getParent().getSize().x;
+	}
+
+	private org.eclipse.swt.custom.CTabFolder editorStack() {
+		java.util.ArrayDeque<Control> todo = new java.util.ArrayDeque<>();
+		todo.add(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell());
+		org.eclipse.swt.custom.CTabFolder best = null;
+		while (!todo.isEmpty()) {
+			Control x = todo.poll();
+			if (x instanceof org.eclipse.swt.custom.CTabFolder f
+					&& f.getData("modelElement") instanceof org.eclipse.e4.ui.model.application.ui.MUIElement m
+					&& m.getTags().contains("EditorStack")) {
+				best = f;
+			}
+			if (x instanceof org.eclipse.swt.widgets.Composite comp) {
+				todo.addAll(java.util.Arrays.asList(comp.getChildren()));
+			}
+		}
+		return best;
+	}
+
+	private org.eclipse.swt.graphics.ImageData capture() {
+		org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(display);
+		org.eclipse.swt.graphics.Rectangle b = display.getBounds();
+		org.eclipse.swt.graphics.Image img = new org.eclipse.swt.graphics.Image(display, b.width, b.height);
+		gc.copyArea(img, 0, 0);
+		gc.dispose();
+		org.eclipse.swt.graphics.ImageData data = img.getImageData();
+		img.dispose();
+		return data;
+	}
+
+	/** Most frequent pixel color inside a display rectangle (ignores text and icons drawn on top). */
+	private org.eclipse.swt.graphics.RGB modeColor(org.eclipse.swt.graphics.ImageData d, org.eclipse.swt.graphics.Rectangle r) {
+		java.util.Map<org.eclipse.swt.graphics.RGB, Integer> n = new java.util.HashMap<>();
+		for (int y = Math.max(0, r.y); y < Math.min(d.height, r.y + r.height); y += 2) {
+			for (int x = Math.max(0, r.x); x < Math.min(d.width, r.x + r.width); x += 2) {
+				n.merge(d.palette.getRGB(d.getPixel(x, y)), 1, Integer::sum);
+			}
+		}
+		return n.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse(null);
+	}
+
+	private static boolean near(org.eclipse.swt.graphics.RGB a, org.eclipse.swt.graphics.RGB b, int tol) {
+		return a != null && b != null && Math.abs(a.red - b.red) <= tol && Math.abs(a.green - b.green) <= tol && Math.abs(a.blue - b.blue) <= tol;
+	}
+
+	private org.eclipse.swt.graphics.Rectangle displayBounds(Control parent, org.eclipse.swt.graphics.Rectangle r) {
+		return display.map(parent, null, r);
+	}
+
+	private org.eclipse.swt.custom.CTabItem nativeTab(String name) {
+		for (var it : editorStack().getItems()) {
+			if (it.getText().contains(name)) {
+				return it;
+			}
+		}
+		return null;
+	}
+
+	private void colorParity(String label, String[] names) throws Exception {
+		pump(600);
+		var img = capture();
+		var stack = editorStack();
+		StringBuilder report = new StringBuilder();
+		boolean allOk = true;
+		for (String n : names) {
+			var tab = nativeTab(n);
+			TreeItem row = rowStartingWith(n);
+			check(tab != null && row != null, label + ": no native tab or row for " + n);
+			if (!tab.isShowing()) {
+				report.append(n).append(": native tab scrolled out of view, skipped; ");
+				continue;
+			}
+			var tb = tab.getBounds();
+			var rb = row.getBounds();
+			// inner rectangles away from icon, text and close button
+			var nativeRect = displayBounds(stack, new org.eclipse.swt.graphics.Rectangle(tb.x + 4, tb.y + 3, Math.max(4, tb.width / 6), Math.max(4, tb.height - 8)));
+			var rowRect = displayBounds(tree(), new org.eclipse.swt.graphics.Rectangle(tree().getClientArea().width - 60, rb.y + 2, 40, Math.max(4, rb.height - 4)));
+			var a = modeColor(img, nativeRect);
+			var b = modeColor(img, rowRect);
+			boolean ok = near(a, b, 4);
+			allOk &= ok;
+			report.append(n).append(": native tab ").append(a).append(" vs vertical row ").append(b).append(ok ? " OK; " : " DIFFER; ");
+		}
+		log("info " + label + " " + report);
+		check(report.indexOf("OK") >= 0 || !allOk, label + ": nothing could be compared");
+		check(allOk, label + " colors differ: " + report);
+	}
+
+	private void visual() {
+		var names = new String[] { "col_dev", "col_test", "col_prod", "col_custom", "col_none" };
+		var stackRef = new org.eclipse.e4.ui.model.application.ui.basic.MPartStack[1];
+		var ed = new IEditorPart[names.length];
+		test("visual: open scripts of differently colored connections; view in the left sidebar", () -> {
+			for (int i = 0; i < names.length; i++) {
+				ed[i] = open(scripts().getFile(names[i] + ".sql"));
+			}
+			ensureView();
+			stackRef[0] = placeViewLeft();
+			setSidebarWidth(stackRef[0], 300);
+			viewer().expandAll();
+			settle();
+			check(connectionOf(ed[0]) != null && connectionOf(ed[1]) != null && connectionOf(ed[2]) != null && connectionOf(ed[3]) != null, "scripts not bound to connections");
+			check(connectionOf(ed[4]) == null || true, "n/a");
+			log("info sidebar width " + sidebarWidth());
+			var in = ed[2].getEditorInput();
+			var pal = com.abapblog.verticaltabs.workspace.ConnectionColors.of(in, editorStack().getSelectionBackground());
+			log("info palette(prod)=" + pal + " err=" + com.abapblog.verticaltabs.workspace.ConnectionColors.lastError());
+		});
+		test("connection colors: unselected rows equal native unselected tabs (light theme)", () -> {
+			page.activate(ed[4]); // the uncolored one is active, the colored ones are unselected in both lists
+			colorParity("light-unselected", new String[] { "col_dev", "col_test", "col_prod", "col_custom" });
+			shot("v-light-colors");
+		});
+		test("connection colors: active row equals the active native tab", () -> {
+			for (String n : new String[] { "col_prod", "col_custom" }) {
+				page.activate(ed[n.equals("col_prod") ? 2 : 3]);
+				pump(500);
+				var img = capture();
+				var tab = nativeTab(n);
+				TreeItem row = rowStartingWith(n);
+				var tb = tab.getBounds();
+				var rb = row.getBounds();
+				var a = modeColor(img, displayBounds(editorStack(), new org.eclipse.swt.graphics.Rectangle(tb.x + 4, tb.y + 3, Math.max(4, tb.width / 6), Math.max(4, tb.height - 8))));
+				var b = modeColor(img, displayBounds(tree(), new org.eclipse.swt.graphics.Rectangle(tree().getClientArea().width - 60, rb.y + 2, 40, Math.max(4, rb.height - 4))));
+				log("info active " + n + ": native " + a + " vertical " + b);
+				check(near(a, b, 4), "active tab color differs for " + n + ": " + a + " vs " + b);
+			}
+			shot("v-light-active");
+		});
+		test("compact hover: short script", () -> {
+			var row = rowStartingWith("col_dev");
+			hover(row);
+			check(waitFor(SqlPreview::isShowing, 3000), "no preview");
+			org.eclipse.swt.graphics.Rectangle b = SqlPreview.bounds();
+			log("info short-hover size " + b.width + "x" + b.height + " list " + tree().getBounds());
+			shot("v-hover-short");
+			check(b.width <= 460 && b.height <= 120, "short SQL preview not compact: " + b.width + "x" + b.height);
+			check(!b.intersects(displayBounds(tree(), tree().getClientArea())), "preview covers the tab list");
+			SqlPreview.hide();
+		});
+		test("compact hover: long script is capped", () -> {
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < 120; i++) {
+				sb.append("select column_").append(i).append(", another_column_name_").append(i).append(" from public.some_table_").append(i).append(" where id = ").append(i).append(";\n");
+			}
+			IFile f = script("long_query.sql", sb.toString());
+			open(f);
+			settle();
+			viewer().expandAll();
+			settle();
+			var row = rowStartingWith("long_query");
+			hover(row);
+			check(waitFor(SqlPreview::isShowing, 3000), "no preview");
+			org.eclipse.swt.graphics.Rectangle b = SqlPreview.bounds();
+			log("info long-hover size " + b.width + "x" + b.height);
+			shot("v-hover-long");
+			check(b.width <= 460 && b.height <= 230, "long SQL preview too large: " + b.width + "x" + b.height);
+			SqlPreview.hide();
+		});
+		test("hover: switching rows quickly leaves one preview, none after leaving", () -> {
+			var a = rowStartingWith("col_dev");
+			var c = rowStartingWith("col_test");
+			hover(a);
+			check(waitFor(SqlPreview::isShowing, 3000), "no preview");
+			move2(c);
+			pump(60);
+			check(SqlPreview.isShowing(), "preview flickered away while moving between rows");
+			pump(900);
+			int windows = 0;
+			for (Shell s : display.getShells()) {
+				if (s.getParent() == tree().getShell() && s.isVisible() && (s.getStyle() & SWT.TOOL) != 0) {
+					windows++;
+				}
+			}
+			check(windows <= 1, "orphaned popup shells: " + windows);
+			move(1500, 900);
+			pump(300);
+			check(!SqlPreview.isShowing(), "preview stayed after leaving the list");
+		});
+		test("layout: sidebar width sweep (120..640)", () -> {
+			int[] widths = { 640, 480, 320, 240, 200, 160, 120 };
+			var tb = findToolbar();
+			check(tb != null, "view toolbar not found");
+			for (int w : widths) {
+				setSidebarWidth(stackRef[0], w);
+				int actual = sidebarWidth();
+				String r = layoutReport(tb);
+				log("info width " + w + " actual " + actual + ": " + r);
+				shot("v-width-" + w);
+				check(!overflowsSideways(), "horizontal scrollbar at width " + w);
+				check(layoutOk(tb), "toolbar/search layout broken at width " + w + ": " + r);
+			}
+		});
+		test("layout: continuous and rapid resizing, then restore", () -> {
+			var tb = findToolbar();
+			java.util.Random rnd = new java.util.Random(42);
+			long t0 = System.nanoTime();
+			for (int i = 0; i < 150; i++) {
+				setSidebarWidthFast(stackRef[0], 120 + rnd.nextInt(540));
+			}
+			setSidebarWidth(stackRef[0], 300);
+			pump(400);
+			log("info resize loop " + (System.nanoTime() - t0) / 1_000_000 + " ms; " + layoutReport(tb));
+			check(layoutOk(tb), "layout corrupted after repeated resizing: " + layoutReport(tb));
+			shot("v-after-resize");
+		});
+		test("layout: maximize and restore the view", () -> {
+			var vr = page.findViewReference(VTView.ID);
+			page.setPartState(vr, IWorkbenchPage.STATE_MAXIMIZED);
+			pump(600);
+			shot("v-maximized");
+			var tb = findToolbar();
+			check(layoutOk(tb), "layout broken when maximized: " + layoutReport(tb));
+			page.setPartState(vr, IWorkbenchPage.STATE_RESTORED);
+			pump(600);
+			check(layoutOk(findToolbar()), "layout broken after restore");
+		});
+		test("states: nested folders, search, inline rename, unsaved", () -> {
+			String f = model().createFolder(WorkspaceModel.ROOT, "Reports");
+			String f2 = model().createFolder(f, "Monthly");
+			model().move(List.of(Item.tab(key(scripts().getFile("col_prod.sql"))), Item.tab(key(scripts().getFile("col_test.sql")))), f2, -1);
+			model().move(List.of(Item.tab(key(scripts().getFile("col_custom.sql")))), f, -1);
+			settle();
+			viewer().expandAll();
+			settle();
+			IDocument d = doc(ed[0]);
+			d.replace(d.getLength(), 0, "\n-- unsaved edit");
+			pump(500);
+			setSidebarWidth(stackRef[0], 300);
+			shot("v-folders");
+			var ft = VTView.getFilteredTree();
+			ft.getFilterControl().setText("select");
+			waitFor(() -> rows().size() > 0, 3000);
+			pump(900);
+			shot("v-search");
+			ft.getFilterControl().setText("");
+			pump(600);
+			TabNode n = node(key(scripts().getFile("col_dev.sql")));
+			CellEditingSupport.setSelectedNodeNameEditable(n);
+			pump(400);
+			shot("v-rename");
+			key(SWT.ESC, (char) 27);
+			pump(300);
+		});
+		test("dark theme: colors still equal the native tabs", () -> {
+			var engine = app().getContext().get(org.eclipse.e4.ui.css.swt.theme.IThemeEngine.class);
+			check(engine != null, "no theme engine");
+			engine.setTheme("org.eclipse.e4.ui.css.theme.e4_dark", false);
+			pump(2500);
+			ensureView();
+			page.activate(ed[4]);
+			viewer().expandAll();
+			tree().deselectAll();
+			settle();
+			shot("v-dark");
+			colorParity("dark-unselected", new String[] { "col_dev", "col_test", "col_prod", "col_custom" });
+			var tb = findToolbar();
+			check(layoutOk(tb), "layout broken in dark theme");
+			hover(rowStartingWith("col_dev"));
+			waitFor(SqlPreview::isShowing, 3000);
+			shot("v-dark-hover");
+			SqlPreview.hide();
+			engine.setTheme("org.eclipse.e4.ui.css.theme.e4_default", false);
+			pump(1500);
+		});
+	}
+
+	private void hover(TreeItem row) {
+		tree().showItem(row);
+		pump(100);
+		Point p = tree().toDisplay(row.getBounds(0).x + 40, row.getBounds(0).y + row.getBounds(0).height / 2);
+		move(p.x - 25, p.y + 60);
+		pump(80);
+		move(p.x - 25, p.y);
+		move(p.x, p.y);
+	}
+
+	private void move2(TreeItem row) {
+		Point p = tree().toDisplay(row.getBounds(0).x + 40, row.getBounds(0).y + row.getBounds(0).height / 2);
+		move(p.x, p.y);
+	}
+
+
+	private org.eclipse.swt.widgets.ToolBar findToolbar() {
+		java.util.ArrayDeque<Control> todo = new java.util.ArrayDeque<>();
+		todo.add(tree().getShell());
+		while (!todo.isEmpty()) {
+			Control x = todo.poll();
+			if (x instanceof org.eclipse.swt.widgets.ToolBar tb) {
+				for (var it : tb.getItems()) {
+					if (it.getToolTipText() != null && it.getToolTipText().startsWith("New folder")) {
+						return tb;
+					}
+				}
+			}
+			if (x instanceof org.eclipse.swt.widgets.Composite comp) {
+				todo.addAll(java.util.Arrays.asList(comp.getChildren()));
+			}
+		}
+		return null;
+	}
+
+	private String layoutReport(org.eclipse.swt.widgets.ToolBar tb) {
+		var filter = VTView.getFilteredTree().getFilterControl();
+		var fb = display.map(filter.getParent(), null, filter.getBounds());
+		var vb = display.map(VTView.getFilteredTree().getParent(), null, VTView.getFilteredTree().getParent().getBounds());
+		var bb = tb == null || tb.isDisposed() ? null : display.map(tb.getParent(), null, tb.getBounds());
+		return "view=" + vb + " filter=" + fb + " toolbar=" + bb + " toolbarVisible=" + (tb != null && tb.isVisible())
+				+ " toolbarItems=" + (tb == null ? 0 : tb.getItemCount()) + " hbar=" + overflowsSideways();
+	}
+
+	/** Search field usable, toolbar neither overlapping the field nor clipped by the window, nothing scrolls sideways. */
+	private boolean layoutOk(org.eclipse.swt.widgets.ToolBar tb) {
+		var filter = VTView.getFilteredTree().getFilterControl();
+		var fb = display.map(filter.getParent(), null, filter.getBounds());
+		if (fb.width < 60 || !filter.isVisible() || overflowsSideways()) {
+			return false;
+		}
+		if (tb == null || tb.isDisposed() || !tb.isVisible()) {
+			return false;
+		}
+		var bb = display.map(tb.getParent(), null, tb.getBounds());
+		var shell = tb.getShell().getBounds();
+		if (bb.x < shell.x || bb.x + bb.width > shell.x + shell.width) {
+			return false;
+		}
+		return !bb.intersects(fb);
 	}
 }

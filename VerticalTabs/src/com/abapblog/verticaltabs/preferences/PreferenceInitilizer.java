@@ -14,8 +14,8 @@ public class PreferenceInitilizer extends AbstractPreferenceInitializer {
 		final IPreferenceStore store = Activator.getDefault().getPreferenceStore();
 		store.setDefault(PreferenceConstants.GROUP_BY_PROJECT, false);
 		store.setDefault(PreferenceConstants.TREE_SORTING, TreeSorting.MANUAL.name());
-		store.setDefault(PreferenceConstants.COLUMN_WIDTH_CLOSE, 20);
-		store.setDefault(PreferenceConstants.COLUMN_WIDTH_PIN, 30);
+		store.setDefault(PreferenceConstants.COLUMN_WIDTH_CLOSE, 22);
+		store.setDefault(PreferenceConstants.COLUMN_WIDTH_PIN, 22);
 		store.setDefault(PreferenceConstants.COLUMN_WIDTH_PROJECT, 120);
 		store.setDefault(PreferenceConstants.COLUMN_WIDTH_NAME, 300);
 		store.setDefault(PreferenceConstants.COLUMN_WIDTH_PATH, 300);
@@ -25,17 +25,17 @@ public class PreferenceInitilizer extends AbstractPreferenceInitializer {
 		store.setDefault(PreferenceConstants.SHOW_ONLY_DIRTY_EDITORS, false);
 		store.setDefault(PreferenceConstants.LING_WITH_PROJECT, false);
 		store.setDefault(PreferenceConstants.HOVER_ENABLED, true);
-		store.setDefault(PreferenceConstants.HOVER_DELAY_MS, 350);
-		store.setDefault(PreferenceConstants.HOVER_LINES, 30);
+		store.setDefault(PreferenceConstants.HOVER_DELAY_MS, 500);
+		store.setDefault(PreferenceConstants.HOVER_LINES, 8);
 		initializeColumnVisibilityAndSorting(store);
 	}
 
 	public void initializeColumnVisibilityAndSorting(final IPreferenceStore store) {
 		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_CLOSE, Columns.VISIBLE);
 		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_PIN, Columns.VISIBLE);
-		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_PROJECT, Columns.VISIBLE);
+		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_PROJECT, Columns.HIDDEN);
 		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_NAME, Columns.VISIBLE);
-		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_PATH, Columns.VISIBLE);
+		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_PATH, Columns.HIDDEN);
 		store.setDefault(PreferenceConstants.COLUMN_VISIBILITY_NAME_DESCRIPTION, true);
 		store.setDefault(PreferenceConstants.COLUMN_INDEX_CLOSE, 1);
 		store.setDefault(PreferenceConstants.COLUMN_INDEX_PIN, 2);

@@ -31,8 +31,7 @@ public class ColumnControlListener implements ControlListener {
 						preferenceStore.setValue(PreferenceConstants.COLUMN_WIDTH_PROJECT, column.getWidth());
 						break;
 					case NAME:
-						preferenceStore.setValue(PreferenceConstants.COLUMN_WIDTH_NAME, column.getWidth());
-						break;
+						break; // flexes with the view width; nothing to remember
 					case PATH:
 						preferenceStore.setValue(PreferenceConstants.COLUMN_WIDTH_PATH, column.getWidth());
 						break;
