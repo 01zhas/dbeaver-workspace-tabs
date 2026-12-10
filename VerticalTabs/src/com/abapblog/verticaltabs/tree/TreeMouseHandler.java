@@ -1,5 +1,8 @@
 package com.abapblog.verticaltabs.tree;
 
+import java.util.Arrays;
+
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.MouseListener;
 import org.eclipse.swt.events.MouseMoveListener;
@@ -19,9 +22,25 @@ public class TreeMouseHandler implements MouseListener, MouseMoveListener {
 
 	}
 
+	/** Press on one row of a multi-selection: it may start a drag of all of them, so act on release. */
+	private MouseEvent deferred;
+
 	@Override
 	public void mouseDown(MouseEvent e) {
+		deferred = null;
 		Tree tree = (Tree) e.getSource();
+		TreeItem pressed = tree.getItem(new Point(e.x, e.y));
+		if (pressed != null && e.button == 1 && e.count == 1 && (e.stateMask & SWT.MODIFIER_MASK) == 0
+				&& tree.getSelectionCount() > 1 && Arrays.asList(tree.getSelection()).contains(pressed)
+				&& pressed.getBounds(Columns.getInteger(Columns.NAME)).contains(e.x, e.y)) {
+			deferred = e;
+			return;
+		}
+		click(e);
+	}
+
+	private void click(MouseEvent e) {
+		Tree tree = (Tree) e.widget;
 		Point coords = new Point(e.x, e.y);
 		TreeItem item = tree.getItem(coords);
 
@@ -38,8 +57,12 @@ public class TreeMouseHandler implements MouseListener, MouseMoveListener {
 
 	@Override
 	public void mouseUp(MouseEvent e) {
-		// TODO Auto-generated method stub
-
+		MouseEvent press = deferred;
+		deferred = null;
+		// released where it was pressed: it was a click, not a drag
+		if (press != null && Math.abs(e.x - press.x) < 5 && Math.abs(e.y - press.y) < 5) {
+			click(press);
+		}
 	}
 
 	@Override

@@ -77,6 +77,7 @@ final class Suite {
 			case "corrupt" -> corrupt();
 			case "bench" -> bench();
 			case "visual" -> visual();
+			case "gate" -> gate();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -1318,5 +1319,213 @@ final class Suite {
 			return false;
 		}
 		return !bb.intersects(fb);
+	}
+
+	// ------------------------------------------------------------------ stable release gates
+
+	private void mouse(int type) {
+		Event e = new Event();
+		e.type = type;
+		e.button = 1;
+		display.post(e);
+		pump(150);
+	}
+
+	private Point middleOf(TreeItem i) {
+		var b = i.getBounds(0);
+		return tree().toDisplay(b.x + 30, b.y + b.height / 2);
+	}
+
+	/** A real pointer drag through XTEST (xdotool), as a user's mouse would do it. */
+	private void drag(TreeItem from, TreeItem to) {
+		check(from != null && to != null, "drag rows missing: " + dump());
+		Point a = middleOf(from);
+		Point b = middleOf(to);
+		var cmd = new ArrayList<>(List.of("xdotool", "mousemove", "" + a.x, "" + a.y, "sleep", "0.3", "mousedown", "1", "sleep", "0.3"));
+		for (int i = 1; i <= 10; i++) {
+			cmd.addAll(List.of("mousemove", "" + (a.x + (b.x - a.x) * i / 10 + (i % 2) * 4), "" + (a.y + (b.y - a.y) * i / 10), "sleep", "0.08"));
+		}
+		cmd.addAll(List.of("mousemove", "" + b.x, "" + b.y, "sleep", "0.5", "mousemove", "" + (b.x + 3), "" + b.y, "sleep", "0.5",
+				"mousemove", "" + b.x, "" + b.y, "sleep", "0.8", "mouseup", "1"));
+		log("info drag from " + a + " to " + b + " (" + to.getText(0) + "), tree on screen " + tree().getDisplay().map(tree().getParent(), null, tree().getBounds()));
+		try {
+			Process p = new ProcessBuilder(cmd).inheritIO().start();
+			waitFor(() -> !p.isAlive(), 10_000);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		pump(800);
+	}
+
+	private void click(TreeItem row, boolean ctrl) {
+		Point p = middleOf(row);
+		var cmd = new ArrayList<>(List.of("xdotool", "mousemove", "" + p.x, "" + p.y, "sleep", "0.2"));
+		if (ctrl) {
+			cmd.addAll(List.of("keydown", "ctrl", "sleep", "0.1"));
+		}
+		cmd.addAll(List.of("click", "1", "sleep", "0.2"));
+		if (ctrl) {
+			cmd.addAll(List.of("keyup", "ctrl"));
+		}
+		try {
+			Process pr = new ProcessBuilder(cmd).inheritIO().start();
+			waitFor(() -> !pr.isAlive(), 10_000);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		pump(900);
+	}
+
+	private static boolean press(org.eclipse.swt.widgets.Composite parent, String label) {
+		for (Control c : parent.getChildren()) {
+			if (c instanceof org.eclipse.swt.widgets.Button b && b.getText().replace("&", "").equals(label)) {
+				b.notifyListeners(SWT.Selection, new Event());
+				return true;
+			}
+			if (c instanceof org.eclipse.swt.widgets.Composite comp && press(comp, label)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private String containerOf(String key) {
+		return model().containerOf(Item.tab(key));
+	}
+
+	private void gate() throws Exception {
+		var files = new ArrayList<IFile>();
+		var eds = new ArrayList<IEditorPart>();
+		String[] folders = new String[2];
+		test("gate: setup", () -> {
+			if (org.eclipse.core.runtime.Platform.getBundle("dev.sqlghost.dbeaver") != null) {
+				open(script("gate_ghost.sql", "select 1;\n"));
+				boolean[] chosen = new boolean[1];
+				waitFor(() -> {
+					for (Shell sh : display.getShells()) {
+						if ("SQL Ghost Text".equals(sh.getText()) && press(sh, "Use selected provider")) {
+							chosen[0] = true;
+						}
+					}
+					return chosen[0];
+				}, 20_000);
+				log("info ghost welcome dialog " + (chosen[0] ? "answered: Ghost provider enabled" : "did not appear"));
+				pump(1000);
+			}
+			for (int i = 0; i < 4; i++) {
+				files.add(script("gate_" + i + ".sql", "select " + i + ";\n"));
+				eds.add(open(files.get(i)));
+			}
+			ensureView();
+			var st = placeViewLeft();
+			setSidebarWidth(st, 320);
+			folders[0] = model().createFolder(WorkspaceModel.ROOT, "Target");
+			folders[1] = model().createFolder(folders[0], "Inner");
+			settle();
+			viewer().expandAll();
+			settle();
+		});
+		test("real mouse drag: one tab into a folder", () -> {
+			tree().setFocus();
+			var src = (org.eclipse.swt.dnd.DragSource) tree().getData(org.eclipse.swt.dnd.DND.DRAG_SOURCE_KEY);
+			var dst = (org.eclipse.swt.dnd.DropTarget) tree().getData(org.eclipse.swt.dnd.DND.DROP_TARGET_KEY);
+			log("info dnd source=" + (src != null) + " target=" + (dst != null) + " manual="
+					+ (TreeContentProvider.getInvisibleRoot() == TreeContentProvider.getManualRoot()) + " searching=" + ws().isSearching());
+			if (src != null && dst != null) {
+				src.addDragListener(new org.eclipse.swt.dnd.DragSourceListener() {
+					public void dragStart(org.eclipse.swt.dnd.DragSourceEvent e) { log("info dragStart doit=" + e.doit + " sel=" + viewer().getSelection()); }
+					public void dragSetData(org.eclipse.swt.dnd.DragSourceEvent e) { log("info dragSetData"); }
+					public void dragFinished(org.eclipse.swt.dnd.DragSourceEvent e) { log("info dragFinished doit=" + e.doit + " detail=" + e.detail); }
+				});
+				dst.addDropListener(new org.eclipse.swt.dnd.DropTargetAdapter() {
+					public void dragEnter(org.eclipse.swt.dnd.DropTargetEvent e) { log("info dragEnter detail=" + e.detail + " ops=" + e.operations); }
+					private String last = "";
+					public void dragOver(org.eclipse.swt.dnd.DropTargetEvent e) {
+						var sel = org.eclipse.jface.util.LocalSelectionTransfer.getTransfer().getSelection();
+						String now = "info dragOver detail=" + e.detail + " item=" + (e.item instanceof TreeItem ti ? ti.getText(0) : null) + " transferSel=" + sel + " viewerSel=" + viewer().getSelection();
+						if (!now.equals(last)) { last = now; log(now); }
+					}
+					public void drop(org.eclipse.swt.dnd.DropTargetEvent e) { log("info drop detail=" + e.detail + " item=" + e.item); }
+				});
+			}
+			viewer().setSelection(new org.eclipse.jface.viewers.StructuredSelection(node(key(files.get(0)))), true);
+			drag(rowStartingWith("gate_0"), rowStartingWith("Target"));
+			shot("g-drag-one");
+			check(folders[0].equals(containerOf(key(files.get(0)))), "tab not moved by pointer drag: " + containerOf(key(files.get(0))));
+		});
+		test("real mouse drag: two selected tabs into a folder", () -> {
+			viewer().expandAll();
+			settle();
+			click(rowStartingWith("gate_1"), false);
+			click(rowStartingWith("gate_2"), true);
+			log("info selection after click and ctrl-click: " + viewer().getSelection());
+			drag(rowStartingWith("gate_1"), rowStartingWith("Target"));
+			check(folders[0].equals(containerOf(key(files.get(1)))) && folders[0].equals(containerOf(key(files.get(2)))),
+					"multi-selection not moved: " + containerOf(key(files.get(1))) + " " + containerOf(key(files.get(2))));
+		});
+		test("real mouse drag: a folder cannot be dropped into its own subfolder", () -> {
+			viewer().expandAll();
+			settle();
+			TreeItem outer = rowStartingWith("Target");
+			viewer().setSelection(new org.eclipse.jface.viewers.StructuredSelection(outer.getData()), true);
+			pump(300);
+			drag(rowStartingWith("Target"), rowStartingWith("Inner"));
+			viewer().expandAll();
+			settle();
+			check(rowStartingWith("Inner") != null && rowStartingWith("Inner").getParentItem() != null
+					&& rowStartingWith("Target").getParentItem() == null, "invalid move changed the tree: " + dump());
+			check(folders[0].equals(containerOf(key(files.get(0)))), "contents changed");
+		});
+		test("SWT lifecycle: no undisposed resources or windows after 15 hover/view cycles", () -> {
+			List<String> leaks = java.util.Collections.synchronizedList(new ArrayList<>());
+			org.eclipse.swt.graphics.Resource.setNonDisposeHandler(err -> {
+				for (StackTraceElement el : err.getStackTrace()) {
+					if (el.getClassName().startsWith("com.abapblog.verticaltabs") && !el.getClassName().contains(".it.")) {
+						leaks.add(el.toString());
+						return;
+					}
+				}
+			});
+			int shells = display.getShells().length;
+			for (int i = 0; i < 15; i++) {
+				page.hideView(page.findViewReference(VTView.ID));
+				pump(100);
+				ensureView();
+				viewer().expandAll();
+				pump(200);
+				TreeItem row = rowStartingWith("gate_3");
+				if (row != null) {
+					hover(row);
+					waitFor(SqlPreview::isShowing, 1500);
+					SqlPreview.hide();
+				}
+			}
+			for (int i = 0; i < 5; i++) {
+				System.gc();
+				pump(300);
+			}
+			org.eclipse.swt.graphics.Resource.setNonDisposeHandler(null);
+			log("info shells before " + shells + " after " + display.getShells().length + " leaks " + leaks.size());
+			check(leaks.isEmpty(), "undisposed SWT resources: " + leaks.subList(0, Math.min(5, leaks.size())));
+			check(display.getShells().length <= shells + 1, "windows accumulated");
+		});
+		test("SQL Ghost Text coexistence", () -> {
+			var ghost = org.eclipse.core.runtime.Platform.getBundle("dev.sqlghost.dbeaver");
+			if (ghost == null) {
+				log("info SQL Ghost Text not installed in this run");
+				return;
+			}
+			ghost.start();
+			page.activate(eds.get(3));
+			pump(500);
+			IDocument d = doc(eds.get(3));
+			d.replace(d.getLength(), 0, "sel");
+			pump(1500);
+			log("info ghost " + ghost.getVersion() + " state " + ghost.getState());
+			check(ghost.getState() == org.osgi.framework.Bundle.ACTIVE, "ghost bundle not active");
+			String logText = Files.readString(org.eclipse.core.runtime.Platform.getLogFileLocation().toFile().toPath());
+			check(!logText.contains("Exception") || !logText.matches("(?s).*at (dev\\.sqlghost|com\\.abapblog\\.verticaltabs)\\..*"),
+					"errors from either plug-in in the log");
+		});
 	}
 }
