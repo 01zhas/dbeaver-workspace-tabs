@@ -44,11 +44,7 @@ public class CloseSelectedTabNodes implements IHandler {
 				editorReferencesToClose.add(tabNode.getEditorReference());
 			}
 			if (selectedNode instanceof GroupNode || selectedNode instanceof ProjectNode) {
-				ITreeNode tn = (ITreeNode) selectedNode;
-				for (ITreeNode treeNode : tn.getChildren()) {
-					TabNode tabNode = (TabNode) treeNode;
-					editorReferencesToClose.add(tabNode.getEditorReference());
-				}
+				addScripts((ITreeNode) selectedNode, editorReferencesToClose);
 			}
 		}
 		if (editorReferencesToClose.size() > 0)
@@ -56,6 +52,17 @@ public class CloseSelectedTabNodes implements IHandler {
 					editorReferencesToClose.toArray(new IEditorReference[editorReferencesToClose.size()]));
 		TreeContentProvider.refreshTree();
 		return null;
+	}
+
+	/** A folder holds scripts and further folders. */
+	private static void addScripts(ITreeNode folder, List<IEditorReference> into) {
+		for (ITreeNode child : folder.getChildren()) {
+			if (child instanceof TabNode tab) {
+				into.add(tab.getEditorReference());
+			} else {
+				addScripts(child, into);
+			}
+		}
 	}
 
 	@Override

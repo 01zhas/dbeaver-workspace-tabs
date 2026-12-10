@@ -256,7 +256,9 @@ public class Probe implements IStartup {
 			}
 			log("# workspace tabs view: " + tabs);
 			String sizes = Files.readString(out.resolve("sizes")).trim();
-			if (sizes.equals("flow")) {
+			if (sizes.equals("panel")) {
+				panel();
+			} else if (sizes.equals("flow")) {
 				flow();
 			} else if (sizes.startsWith("flow-bulk")) {
 				bulk(100);
@@ -478,6 +480,8 @@ public class Probe implements IStartup {
 			opened.add(((IFileEditorInput) te.getEditorInput()).getFile().getName() + " <" + first + ">");
 		}
 		log("# activated " + opened);
+		display.asyncExec(() -> sleep(3500)); // a deliberate stall, to check that diagnostics record one
+		pump(6000);
 		state();
 	}
 
@@ -592,6 +596,228 @@ public class Probe implements IStartup {
 		log("# unsaved editor of " + dirty.getName() + " kept=" + kept + " dirty=" + (kept && part.isDirty()) + " text kept="
 				+ doc.get().startsWith("-- unsaved"));
 		state();
+	}
+
+	// ------------------------------------------------------------- the Workspace Tabs panel itself, real mouse and keys
+
+	private org.eclipse.jface.viewers.TreeViewer tabsViewer;
+
+	private void panel() throws Exception {
+		IProject p = ResourcesPlugin.getWorkspace().getRoot().getProject("General");
+		IFolder dir = folder(p, "panel");
+		page.getWorkbenchWindow().getShell().setBounds(0, 0, 1600, 1000);
+		for (int i = 0; i < 6; i++) {
+			IDE.openEditor(page, file(dir, "q" + i + ".sql"), "org.jkiss.dbeaver.ui.editors.sql.SQLEditor", true);
+			pump(500);
+		}
+		var view = page.showView("com.abapblog.verticaltabs.view");
+		page.setPartState(page.getReference(view), IWorkbenchPage.STATE_MAXIMIZED);
+		pump(2000);
+		tabsViewer = (org.eclipse.jface.viewers.TreeViewer) view.getClass().getMethod("getTreeViewer").invoke(null);
+		Object model = model();
+		Object parent = call(model, "createFolder", "", "Parent");
+		Object inner = call(model, "createFolder", parent, "Inner");
+		Class<?> item = model.getClass().getClassLoader().loadClass(model.getClass().getName() + "$Item");
+		for (String[] move : new String[][] { { "q0", "P" }, { "q1", "I" }, { "q2", "I" } }) {
+			model.getClass().getMethod("move", List.class, String.class, int.class).invoke(model,
+					List.of(item.getMethod("tab", String.class).invoke(null, "file:/General/Scripts/panel/" + move[0] + ".sql")),
+					move[1].equals("P") ? parent : inner, -1);
+		}
+		call(model, "setExpanded", parent, true);
+		call(model, "setExpanded", inner, true);
+		pump(1000);
+		tabsViewer.expandAll();
+		pump(1000);
+		for (var shell : display.getShells()) {
+			if (shell.getText().equals("SQL Ghost Text")) {
+				shell.close(); // its first-run window would cover the tree
+			}
+		}
+		pump(800);
+		panelState("start");
+
+		menu("Inner", "Rename");
+		type("Inner renamed");
+		panelState("after renaming Inner (menu, Enter)");
+		verify("a renamed nested folder shows its new name at once", row("Inner").getText().startsWith("Inner renamed ("));
+		click("Parent", 1, 1);
+		key("F2");
+		type("Parent renamed");
+		panelState("after renaming Parent (F2, Enter)");
+		verify("a renamed parent folder shows its new name at once", row("Parent").getText().startsWith("Parent renamed ("));
+
+		click("Parent", 1, 2);
+		verify("double-click collapses a folder", !row("Parent").getExpanded());
+		click("Parent", 1, 2);
+		verify("double-click expands it again", row("Parent").getExpanded());
+
+		// the user picks a folder; meanwhile the active script changes (typing, a connection, a title update)
+		tabsViewer.expandAll();
+		pump(500);
+		pump(1500); // outside the double-click interval of the previous step
+		// rest the pointer on the parent first, as a user reading the list does, then click the row right below it
+		click("Parent", 1, 1);
+		run("xdotool", "mousemove_relative", "--", "12", "2");
+		pump(2000);
+		new ProcessBuilder("scrot", "-o", out.resolve("shot-hover.png").toString()).inheritIO().start().waitFor();
+		click("Inner", 1, 1);
+		verify("a click on the row below a hovered folder selects that row", tabsViewer.getTree().getSelectionCount() == 1
+				&& identity(tabsViewer.getTree().getSelection()[0]).startsWith("Inner"));
+		var part = page.getActiveEditor();
+		var te = part instanceof org.eclipse.ui.texteditor.ITextEditor t ? t : part.getAdapter(org.eclipse.ui.texteditor.ITextEditor.class);
+		te.getDocumentProvider().getDocument(te.getEditorInput()).replace(0, 0, "-- edit\n");
+		pump(1500);
+		var selected = tabsViewer.getTree().getSelection();
+		String now = selected.length == 0 ? "-" : identity(selected[0]);
+		panelState("after the active script changed while a folder was selected");
+		verify("the selected folder stays selected", now.startsWith("Inner"));
+		part.doSave(new org.eclipse.core.runtime.NullProgressMonitor());
+		pump(1500);
+
+		// with the preference "open at double click", a double click must open the script
+		var bundle = org.eclipse.core.runtime.Platform.getBundle("com.abapblog.verticaltabs");
+		Class<?> activator = bundle.loadClass("com.abapblog.verticaltabs.Activator");
+		var store = (org.eclipse.jface.preference.IPreferenceStore) activator.getMethod("getPreferenceStore")
+				.invoke(activator.getMethod("getDefault").invoke(null));
+		String navigation = (String) bundle.loadClass("com.abapblog.verticaltabs.preferences.PreferenceConstants")
+				.getField("TAB_NAVIGATION").get(null);
+		store.setValue(navigation, "AT_DOUBLE_CLICK");
+		click("q4", 1, 2);
+		panelState("after double-click on q4, preference 'open at double click'");
+		verify("double-click opens the script when that is the navigation preference", page.getActiveEditor().getTitle().endsWith("q4"));
+		key("Escape");
+		store.setToDefault(navigation);
+
+		int editors = page.getEditorReferences().length;
+		click("Parent", 1, 1);
+		key("Delete");
+		panelState("after selecting Parent and pressing Delete");
+		verify("Delete on a folder with a subfolder closes exactly its scripts (3)", page.getEditorReferences().length == editors - 3);
+
+		Object model2 = model();
+		Object outer = call(model2, "createFolder", "", "Outer");
+		call(model2, "createFolder", outer, "Child");
+		pump(800);
+		tabsViewer.expandAll();
+		pump(500);
+		menu("Outer", "Delete folder");
+		panelState("after Outer > Delete folder");
+		List<String> names = new ArrayList<>();
+		for (Object f : (java.util.Collection<?>) call(model(), "folders")) {
+			names.add((String) call(f, "name"));
+		}
+		verify("Delete folder removes the folder that was clicked and keeps its subfolder " + names,
+				!names.contains("Outer") && names.contains("Child"));
+	}
+
+	private void verify(String what, boolean ok) {
+		log((ok ? "PASS " : "FAIL ") + what);
+	}
+
+	/** The visible row of a folder or script, found by what the model calls it (a stale label must not hide it). */
+	private org.eclipse.swt.widgets.TreeItem row(String name) throws Exception {
+		List<org.eclipse.swt.widgets.TreeItem> all = new ArrayList<>();
+		items(tabsViewer.getTree().getItems(), all);
+		for (var i : all) {
+			if (i.getText().startsWith(name) || i.getText().endsWith(" " + name) || identity(i).startsWith(name)) {
+				return i;
+			}
+		}
+		throw new IllegalStateException("no row " + name);
+	}
+
+	private static void items(org.eclipse.swt.widgets.TreeItem[] from, List<org.eclipse.swt.widgets.TreeItem> into) {
+		for (var i : from) {
+			into.add(i);
+			items(i.getItems(), into);
+		}
+	}
+
+	/** What the row really is, independent of its text. */
+	private String identity(org.eclipse.swt.widgets.TreeItem item) throws Exception {
+		Object data = item.getData();
+		if (data == null) {
+			return "";
+		}
+		if (data.getClass().getSimpleName().equals("GroupNode")) {
+			Object folder = call(model(), "folder", call(data, "getFolderId"));
+			return folder == null ? "(deleted folder)" : (String) call(folder, "name");
+		}
+		Object key = data.getClass().getMethod("getKey").invoke(data);
+		return key.toString().substring(key.toString().lastIndexOf('/') + 1);
+	}
+
+	private void click(String name, int button, int count) throws Exception {
+		var i = row(name);
+		tabsViewer.getTree().showItem(i);
+		var b = i.getBounds(0);
+		var at = tabsViewer.getTree().toDisplay(b.x + 30, b.y + b.height / 2);
+		run("xdotool", "mousemove", "" + at.x, "" + at.y, "sleep", "0.2", "click", "--repeat", "" + count, "--delay", "80", "" + button);
+		pump(1200);
+	}
+
+	private void menu(String row, String label) throws Exception {
+		click(row, 3, 1);
+		List<String> shown = new ArrayList<>();
+		int position = -1;
+		for (var m : tabsViewer.getTree().getMenu().getItems()) {
+			if ((m.getStyle() & org.eclipse.swt.SWT.SEPARATOR) != 0 || !m.isEnabled()) {
+				continue;
+			}
+			shown.add(m.getText());
+			if (position < 0 && m.getText().replace("&", "").startsWith(label)) {
+				position = shown.size();
+			}
+		}
+		if (position < 0) {
+			log("FAIL menu " + label + " not offered on " + row + ": " + shown);
+			run("xdotool", "key", "Escape");
+			return;
+		}
+		for (int k = 0; k < position; k++) {
+			run("xdotool", "key", "Down");
+		}
+		run("xdotool", "key", "Return");
+		pump(1500);
+	}
+
+	private void key(String key) throws Exception {
+		run("xdotool", "key", key);
+		pump(1200);
+	}
+
+	private void type(String text) throws Exception {
+		run("xdotool", "type", "--delay", "30", text);
+		pump(300);
+		key("Return");
+	}
+
+	private void run(String... command) throws Exception {
+		Process process = new ProcessBuilder(command).inheritIO().start();
+		while (process.isAlive()) {
+			pump(20);
+		}
+		pump(100);
+	}
+
+	/** Displayed tree (what the user reads), with the real identity where it differs, plus selection and editors. */
+	private void panelState(String when) throws Exception {
+		log("## " + when);
+		describe(tabsViewer.getTree().getItems(), "   ");
+		var sel = tabsViewer.getTree().getSelection();
+		log("   selected: " + (sel.length == 0 ? "-" : identity(sel[0])) + "; editors open: " + page.getEditorReferences().length);
+	}
+
+	private void describe(org.eclipse.swt.widgets.TreeItem[] from, String indent) throws Exception {
+		for (var i : from) {
+			String real = identity(i);
+			String text = i.getText();
+			log(indent + text + (i.getData().getClass().getSimpleName().equals("GroupNode") && !text.startsWith(real + " (")
+					? "      <-- model name is '" + real + "'" : "") + (i.getItemCount() > 0 && !i.getExpanded() ? " [collapsed]" : ""));
+			if (i.getExpanded()) {
+				describe(i.getItems(), indent + "   ");
+			}
+		}
 	}
 
 	private void scenario(int n) throws Exception {

@@ -2,7 +2,6 @@ package com.abapblog.verticaltabs.views;
 
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.preference.IPreferenceStore;
-import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
 import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.jface.viewers.TreeViewerColumn;
 import org.eclipse.swt.SWT;
@@ -242,7 +241,7 @@ public class VTView extends ViewPart {
 		tabColumn.getColumn().setText(Columns.NAME.getColumnHeaderText());
 		tabColumn.getColumn().setResizable(true);
 		tabColumn.setLabelProvider(new TreeNameCellLabelProvider());
-		ColumnViewerToolTipSupport.enableFor(viewer);
+		// no row tooltips: one opens over the next row and swallows the click meant for it
 		tabColumn.getColumn().addControlListener(columnListener);
 		tabColumn.setEditingSupport(new CellEditingSupport(viewer));
 	}

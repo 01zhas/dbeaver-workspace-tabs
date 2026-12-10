@@ -52,4 +52,5 @@ for _ in $(seq "$LIMIT"); do grep -q '^# DONE' "$OUT/probe.txt" 2>/dev/null && b
 grep -q '^# DONE' "$OUT/probe.txt" 2>/dev/null || echo "TIMED OUT" | tee -a "$OUT/probe.txt"
 scrot -o "$OUT/screen.png" 2>/dev/null || true
 cp "$WS/General/.dbeaver/project-metadata.json" "$OUT/" 2>/dev/null || true
+cp "$WS/.metadata/.plugins/com.abapblog.verticaltabs/diagnostics.log" "$OUT/" 2>/dev/null || true
 cp "$WS/.metadata/.log" "$OUT/eclipse.log" 2>/dev/null || true

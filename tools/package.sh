@@ -17,6 +17,7 @@ OUT=build/p2; rm -rf build/p2src build/bundle "$OUT"; mkdir -p build/p2src/plugi
 cp -R build/classes/. build/bundle/
 cp -R VerticalTabs/icons VerticalTabs/schema VerticalTabs/plugin.xml build/bundle/
 mkdir -p build/bundle/META-INF && cp LICENSE build/bundle/LICENSE.txt && cp NOTICE.md build/bundle/NOTICE.md
+[[ -n ${DIAG:-} ]] && echo "diagnostic build" > build/bundle/diagnostics.on # see Diagnostics.java
 sed "s/\.qualifier/.$Q/" VerticalTabs/META-INF/MANIFEST.MF > build/manifest.mf
 jar --create --file "build/p2src/plugins/com.abapblog.verticaltabs_$VER.$Q.jar" --manifest build/manifest.mf -C build/bundle .
 mkdir -p build/feat && sed "s/\.qualifier/.$Q/" "VerticalTabs Feature/feature.xml" > build/feat/feature.xml

@@ -84,6 +84,7 @@ public final class WorkspaceService {
 		stateDir = Path.of(Activator.getDefault().getStateLocation().toOSString());
 		loadResult = WorkspaceStore.load(stateDir, model);
 		model.addListener((containers, structural) -> scheduleSave());
+		Diagnostics.startIfEnabled(stateDir);
 		resourceSync = new com.abapblog.verticaltabs.tree.ResourceSync();
 		org.eclipse.core.resources.ResourcesPlugin.getWorkspace().addResourceChangeListener(resourceSync,
 				org.eclipse.core.resources.IResourceChangeEvent.POST_CHANGE);

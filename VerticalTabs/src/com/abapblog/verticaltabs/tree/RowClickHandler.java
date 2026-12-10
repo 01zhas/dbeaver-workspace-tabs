@@ -68,7 +68,8 @@ public class RowClickHandler {
 
 		switch (Columns.fromInteger(columnIndex)) {
 		case NAME:
-			if (e.count >= 2 && e.button == 1 && treeNode instanceof TabNode) {
+			if (e.count >= 2 && e.button == 1 && treeNode instanceof TabNode
+					&& !store.getString(PreferenceConstants.TAB_NAVIGATION).equals(TabNavigation.AT_DOUBLE_CLICK.name())) {
 				// double click on a script's title: rename in place (the first click already activated the editor)
 				org.eclipse.swt.widgets.Display.getDefault()
 						.asyncExec(() -> CellEditingSupport.setSelectedNodeNameEditable(treeNode));

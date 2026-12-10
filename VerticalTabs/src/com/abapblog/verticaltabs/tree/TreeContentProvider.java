@@ -306,6 +306,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 			partInTabs = nodesFactory.getTabNodes().containsKey(er);
 			if (!partInTabs) {
 				nodesFactory.addEditorReferenceToNodesAndGroups(er);
+				revealPending = true; // its row exists only after the refresh below
 				try {
 					tabNodeToSelect = nodesFactory.getTabNode(er);
 				} catch (PartInitException e) {
@@ -327,6 +328,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 
 				}
 				if (needsRefresh) {
+					revealPending = true;
 					refreshTree();
 				}
 			}
@@ -422,14 +424,15 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 		if (nodesFactory == null || treeViewer == null) {
 			return;
 		}
-		if (structural) {
-			nodesFactory.syncStructure();
-		}
+		// always: a folder's name and colour are copied to its node here, also for "non-structural" changes
+		nodesFactory.syncStructure();
 		containersToRefresh.addAll(containers);
 		scheduleFlush();
 	}
 
 	private static boolean flushScheduled;
+	/** A script just became active and its row still has to be selected once the tree is refreshed. */
+	private static boolean revealPending;
 
 	private static void scheduleFlush() {
 		if (flushScheduled || treeViewer == null)
@@ -464,11 +467,14 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 			if (!nodesToUpdate.isEmpty()) {
 				tv.update(nodesToUpdate.toArray(), null);
 			}
-			selectTabInTreeViewer();
+			if (revealPending) {
+				selectTabInTreeViewer();
+			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
 			fullRefreshPending = false;
+			revealPending = false;
 			containersToRefresh.clear();
 			nodesToUpdate.clear();
 			c.setRedraw(true);
