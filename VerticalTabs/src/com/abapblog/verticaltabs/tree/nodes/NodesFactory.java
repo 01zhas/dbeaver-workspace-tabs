@@ -74,6 +74,25 @@ public class NodesFactory {
 		syncStructure();
 	}
 
+	/** The file behind a tab was moved. The node may already have followed through its editor. */
+	public void move(String oldKey, String newKey) {
+		TabNode node = tabsByKey.remove(oldKey);
+		if (node != null) {
+			node.setKey(newKey);
+			tabsByKey.put(newKey, node);
+			WorkspaceService.get().attach(newKey, node.getEditorReference());
+			WorkspaceService.get().updateMeta(newKey, node.getEditorReference());
+		}
+	}
+
+	public void remove(TabNode node) {
+		try {
+			removeTabNode(node.getEditorReference());
+		} catch (PartInitException e) {
+			e.printStackTrace();
+		}
+	}
+
 	public TabNode getTabNodeByKey(String key) {
 		return tabsByKey.get(key);
 	}

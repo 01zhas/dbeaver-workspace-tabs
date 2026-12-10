@@ -7,6 +7,7 @@ import java.util.Map.Entry;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import org.eclipse.core.resources.IFile;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.viewers.ITreeContentProvider;
 import org.eclipse.jface.viewers.StructuredSelection;
@@ -236,12 +237,17 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 				if (tn == null) {
 					return;
 				}
-				if (tn.isPinned()) {
+				IFile file = tn.fileOf();
+				boolean fileGone = file != null && !file.exists();
+				if (tn.isPinned() && !fileGone) {
 					WorkspaceService.get().detachDocument(tn.getKey());
 					tn.atClose(partRef);
 					return;
 				}
 				nodesFactory.removeTabNode(er);
+				if (fileGone) {
+					WorkspaceService.get().model().forgetTab(tn.getKey());
+				}
 				if (tn.getClonedFrom() != null) {
 					TabNode cn = nodesFactory.getTabNodes().get(tn.getClonedFrom());
 					if (cn != null) {

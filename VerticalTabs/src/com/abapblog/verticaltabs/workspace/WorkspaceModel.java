@@ -398,25 +398,40 @@ public final class WorkspaceModel {
 		if (oldKey.equals(newKey)) {
 			return;
 		}
-		TabInfo t = tabs.get(oldKey);
-		if (t == null) {
+		if (tabs.get(oldKey) == null) {
 			ensureTab(newKey);
 			return;
 		}
-		TabInfo existing = tabs.get(newKey);
-		if (existing != null) { // a stale entry for the new name: the live one wins
-			children.get(existing.container).remove(Item.tab(newKey));
-			tabs.remove(newKey);
+		renameTabKeys(Map.of(oldKey, newKey));
+	}
+
+	/** The same for many files at once (a folder was moved): one pass and one change notification. */
+	public void renameTabKeys(Map<String, String> renames) {
+		Set<String> touched = new LinkedHashSet<>();
+		Map<String, String> applied = new LinkedHashMap<>();
+		renames.forEach((oldKey, newKey) -> {
+			TabInfo t = tabs.get(oldKey);
+			if (t == null || oldKey.equals(newKey)) {
+				return;
+			}
+			TabInfo existing = tabs.get(newKey);
+			if (existing != null) { // a stale entry for the new name: the live one wins
+				children.get(existing.container).remove(Item.tab(newKey));
+				tabs.remove(newKey);
+			}
+			List<Item> list = children.get(t.container);
+			list.set(list.indexOf(Item.tab(oldKey)), Item.tab(newKey));
+			applied.put(oldKey, newKey);
+			touched.add(t.container);
+		});
+		if (applied.isEmpty()) {
+			return;
 		}
 		Map<String, TabInfo> rebuilt = new LinkedHashMap<>();
-		for (Map.Entry<String, TabInfo> e : tabs.entrySet()) {
-			rebuilt.put(e.getKey().equals(oldKey) ? newKey : e.getKey(), e.getValue());
-		}
+		tabs.forEach((key, info) -> rebuilt.put(applied.getOrDefault(key, key), info));
 		tabs.clear();
 		tabs.putAll(rebuilt);
-		List<Item> list = children.get(t.container);
-		list.set(list.indexOf(Item.tab(oldKey)), Item.tab(newKey));
-		fire(true, t.container);
+		fire(true, touched.toArray(String[]::new));
 	}
 
 	// ------------------------------------------------------------------ move

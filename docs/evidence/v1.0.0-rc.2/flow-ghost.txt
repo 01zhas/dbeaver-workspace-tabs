@@ -1,0 +1,42 @@
+# workspace tabs view: true
+#   editors 9 (loaded 9, connected 9, missing [])
+#   rows [Alias one, <Unreachable> s2, Alias nested, <Unreachable> m1, <Unreachable> d0, <Unreachable> d1, Reports (3), <Unreachable> s0, <Unreachable> n0, <Unreachable> m0]
+#   metadata [del/d0.sql pin, move/m0.sql pin grouped, src/s0.sql pin grouped, src/s1.sql 'Alias one', src/sub/n0.sql pin grouped, src/sub/n1.sql 'Alias nested'] entries on missing files []
+# workspace tabs view: true
+# second launch
+#   editors 9 (loaded 1, connected 9, missing [])
+#   rows [Alias one, <Unreachable> s2, Alias nested, <Unreachable> m1, <Unreachable> d0, <Unreachable> d1, Reports (3), <Unreachable> s0, <Unreachable> n0, <Unreachable> m0]
+#   metadata [del/d0.sql pin, move/m0.sql pin grouped, src/s0.sql pin grouped, src/s1.sql 'Alias one', src/sub/n0.sql pin grouped, src/sub/n1.sql 'Alias nested'] entries on missing files []
+#   dialog 'Rename script' buttons [Cancel, OK]
+OP F2 rename script         done=true     63 ms  maxStall    39 ms
+#   editors 9 (loaded 1, connected 9, missing [])
+#   rows [Alias one, <Unreachable> s2, Alias nested, <Unreachable> m1, <Unreachable> d0, <Unreachable> d1, Reports (3), s0r.sql, <Unreachable> n0, <Unreachable> m0]
+#   metadata [del/d0.sql pin, move/m0.sql pin grouped, src/s0r.sql pin grouped, src/s1.sql 'Alias one', src/sub/n0.sql pin grouped, src/sub/n1.sql 'Alias nested'] entries on missing files []
+#   dialog 'Rename script folder' buttons [Cancel, OK]
+OP F2 rename folder         done=true     56 ms  maxStall    41 ms
+#   editors 9 (loaded 1, connected 4, missing [])
+#   rows [Alias one, s2.sql, Alias nested, <Unreachable> m1, <Unreachable> d0, <Unreachable> d1, Reports (3), s0r.sql, n0.sql, <Unreachable> m0]
+#   metadata [del/d0.sql pin, move/m0.sql pin grouped, renamed/s0r.sql pin grouped, renamed/s1.sql 'Alias one', renamed/sub/n0.sql pin grouped, renamed/sub/n1.sql 'Alias nested'] entries on missing files []
+OP drag folder into folder  done=true   1505 ms  maxStall   316 ms
+#   editors 9 (loaded 1, connected 4, missing [])
+#   rows [Alias one, s2.sql, Alias nested, <Unreachable> m1, <Unreachable> d0, <Unreachable> d1, Reports (3), s0r.sql, n0.sql, <Unreachable> m0]
+#   metadata [del/d0.sql pin, move/m0.sql pin grouped, move/sub/n0.sql pin grouped, move/sub/n1.sql 'Alias nested', renamed/s0r.sql pin grouped, renamed/s1.sql 'Alias one'] entries on missing files []
+OP drag script              done=true   1432 ms  maxStall   307 ms
+#   editors 9 (loaded 1, connected 4, missing [])
+#   rows [Alias one, s2.sql, Alias nested, <Unreachable> m1, <Unreachable> d0, <Unreachable> d1, Reports (3), s0r.sql, n0.sql, m0.sql]
+#   metadata [del/d0.sql pin, move/sub/n0.sql pin grouped, move/sub/n1.sql 'Alias nested', renamed/m0.sql pin grouped, renamed/s0r.sql pin grouped, renamed/s1.sql 'Alias one'] entries on missing files []
+#   dialog 'Delete object' buttons [&Yes, Cancel]
+OP Delete script            done=true     65 ms  maxStall    40 ms
+#   editors 8 (loaded 1, connected 3, missing [])
+#   rows [Alias one, s2.sql, Alias nested, <Unreachable> m1, <Unreachable> d1, Reports (3), s0r.sql, n0.sql, m0.sql]
+#   metadata [move/sub/n0.sql pin grouped, move/sub/n1.sql 'Alias nested', renamed/m0.sql pin grouped, renamed/s0r.sql pin grouped, renamed/s1.sql 'Alias one'] entries on missing files []
+#   dialog 'Delete object' buttons [&Yes, Cancel]
+OP Delete folder (nested)   done=true     68 ms  maxStall    23 ms
+#   editors 5 (loaded 1, connected 2, missing [])
+#   rows [Alias one, s2.sql, <Unreachable> d1, Reports (2), s0r.sql, m0.sql]
+#   metadata [renamed/m0.sql pin grouped, renamed/s0r.sql pin grouped, renamed/s1.sql 'Alias one'] entries on missing files []
+# activated [d1.sql <-- del/d1>, s1.sql <-- src/s1>, s2.sql <-- src/s2>, s0r.sql <-- src/s0>, m0.sql <-- move/m0>]
+#   editors 5 (loaded 5, connected 2, missing [])
+#   rows [Alias one, <none> s2, <Unreachable> d1, Reports (2), <none> s0r, <Unreachable> m0]
+#   metadata [renamed/m0.sql pin grouped, renamed/s0r.sql pin grouped, renamed/s1.sql 'Alias one'] entries on missing files []
+# DONE

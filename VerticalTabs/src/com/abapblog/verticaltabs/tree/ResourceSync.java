@@ -1,0 +1,178 @@
+package com.abapblog.verticaltabs.tree;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IResourceChangeEvent;
+import org.eclipse.core.resources.IResourceChangeListener;
+import org.eclipse.core.resources.IResourceDelta;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IPath;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.IEditorInput;
+import org.eclipse.ui.IEditorReference;
+import org.eclipse.ui.IFileEditorInput;
+import org.eclipse.ui.IWorkbenchPage;
+import org.eclipse.ui.IWorkbenchWindow;
+import org.eclipse.ui.PartInitException;
+import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.part.FileEditorInput;
+
+import com.abapblog.verticaltabs.tree.nodes.NodesFactory;
+import com.abapblog.verticaltabs.tree.nodes.TabNode;
+import com.abapblog.verticaltabs.workspace.EditorKey;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
+
+/**
+ * Follows files that are renamed, moved or deleted. It only observes the workspace.
+ * <p>
+ * A loaded editor follows its file by itself (DBeaver retargets or closes it). An editor that was restored but never
+ * loaded does not: it stays on the old path. Those are replaced (moved file) or closed (deleted file) here. Nothing
+ * unsaved can be lost, since an editor that is not loaded holds no text.
+ */
+public final class ResourceSync implements IResourceChangeListener {
+
+	@Override
+	public void resourceChanged(IResourceChangeEvent event) {
+		IResourceDelta delta = event.getDelta();
+		if (delta == null) {
+			return;
+		}
+		Map<IPath, IFile> changes = new LinkedHashMap<>(); // old path -> new file, or null when deleted
+		try {
+			delta.accept(d -> {
+				IResource r = d.getResource();
+				if (r instanceof IProject && d.getKind() == IResourceDelta.CHANGED && (d.getFlags() & IResourceDelta.OPEN) != 0) {
+					return false; // a project being closed has not lost its files
+				}
+				if (r instanceof IFile && d.getKind() == IResourceDelta.REMOVED) {
+					boolean moved = (d.getFlags() & IResourceDelta.MOVED_TO) != 0;
+					changes.put(r.getFullPath(),
+							moved ? ResourcesPlugin.getWorkspace().getRoot().getFile(d.getMovedToPath()) : null);
+				}
+				return true;
+			});
+		} catch (CoreException e) {
+			return;
+		}
+		Display display = PlatformUI.getWorkbench().getDisplay();
+		if (!changes.isEmpty() && !display.isDisposed()) {
+			display.asyncExec(() -> apply(changes)); // one pass for the whole operation
+		}
+	}
+
+	private static void apply(Map<IPath, IFile> changes) {
+		if (!PlatformUI.isWorkbenchRunning() || PlatformUI.getWorkbench().isClosing()) {
+			return;
+		}
+		WorkspaceService ws = WorkspaceService.get();
+		NodesFactory nodes = TreeContentProvider.getNodesFactory();
+		Map<String, String> renames = new LinkedHashMap<>();
+		List<String> deleted = new ArrayList<>();
+		changes.forEach((path, target) -> {
+			for (String split : new String[] { "", EditorKey.SPLIT }) {
+				String key = EditorKey.FILE + path + split;
+				if (ws.model().tab(key) == null && (nodes == null || nodes.getTabNodeByKey(key) == null)) {
+					continue;
+				}
+				if (target == null) {
+					deleted.add(key);
+				} else {
+					renames.put(key, EditorKey.FILE + target.getFullPath() + split);
+				}
+			}
+		});
+		// Folder, order, alias and pin move with the file, before any new editor looks them up.
+		ws.rekeyAll(renames);
+		if (nodes != null) {
+			renames.forEach((from, to) -> nodes.move(from, to));
+		}
+		replaceUnloadedEditors(changes);
+		if (nodes != null) {
+			for (TabNode node : new ArrayList<>(nodes.getTabNodes().values())) {
+				IFile file = node.fileOf();
+				if (file == null || !changes.containsKey(file.getFullPath()) || !node.isClosed()) {
+					continue;
+				}
+				IFile target = changes.get(file.getFullPath());
+				if (target == null) { // a pinned tab of a deleted file
+					nodes.remove(node);
+				} else { // a pinned, closed tab: it reopens the file where it is now
+					node.movedTo(target);
+				}
+			}
+		}
+		for (String key : deleted) {
+			TabNode node = nodes == null ? null : nodes.getTabNodeByKey(key);
+			if (node == null) { // an editor still open on it (unsaved text) keeps its entry until it closes
+				ws.model().forgetTab(key);
+			}
+		}
+		if (nodes != null) {
+			nodes.syncStructure();
+			TreeContentProvider.refreshTree();
+		}
+	}
+
+	private static void replaceUnloadedEditors(Map<IPath, IFile> changes) {
+		for (IWorkbenchWindow window : PlatformUI.getWorkbench().getWorkbenchWindows()) {
+			for (IWorkbenchPage page : window.getPages()) {
+				List<IEditorReference> stale = new ArrayList<>();
+				List<IEditorInput> inputs = new ArrayList<>();
+				List<String> ids = new ArrayList<>();
+				for (IEditorReference ref : page.getEditorReferences()) {
+					if (ref.getPart(false) != null) {
+						continue;
+					}
+					try {
+						if (ref.getEditorInput() instanceof IFileEditorInput input
+								&& changes.containsKey(input.getFile().getFullPath())) {
+							IFile target = changes.get(input.getFile().getFullPath());
+							stale.add(ref);
+							if (target != null) {
+								inputs.add(new FileEditorInput(target));
+								ids.add(ref.getId());
+							}
+						}
+					} catch (PartInitException e) {
+						// an input that cannot be restored is left to the workbench
+					}
+				}
+				if (stale.isEmpty()) {
+					continue;
+				}
+				try {
+					if (!inputs.isEmpty()) { // -1: open without loading or activating any of them
+						IEditorReference[] opened = page.openEditors(inputs.toArray(IEditorInput[]::new),
+								ids.toArray(String[]::new), null, IWorkbenchPage.MATCH_INPUT, -1);
+						NodesFactory nodes = TreeContentProvider.getNodesFactory();
+						if (nodes != null) {
+							for (IEditorReference ref : opened) {
+								nodes.addEditorReferenceToNodesAndGroups(ref);
+							}
+						}
+					}
+				} catch (Exception e) {
+					e.printStackTrace();
+					continue; // keep the old tabs rather than lose them
+				}
+				page.closeEditors(stale.toArray(IEditorReference[]::new), false);
+				NodesFactory nodes = TreeContentProvider.getNodesFactory();
+				if (nodes != null) {
+					for (IEditorReference ref : stale) {
+						TabNode node = nodes.getTabNodes().get(ref);
+						if (node != null) {
+							nodes.remove(node);
+						}
+					}
+				}
+			}
+		}
+	}
+}

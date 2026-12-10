@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.0.0-rc.2 (pre-release)
+Fixes stale entries after renaming, moving or deleting scripts and folders. Pins, aliases and folders now follow the file; deleted scripts disappear. No visual change.
+
+**The reported freeze (#18) is not reproduced and is not claimed fixed.** If DBeaver becomes sluggish during a file operation, please add the DBeaver log and, if possible, a thread dump to #18.
+
+Notes:
+- Open a lot of scripts in one folder and deleting or moving that folder is slow in DBeaver itself, with or without this plug-in.
+- DBeaver drops the connection binding of scripts when their folder is renamed or moved, with or without this plug-in.
+- An editor replaced because its file moved shows the file name only until you open it.
+
+Verified on this build (Linux aarch64, DBeaver CE 26.2.4, GTK/Xvfb): unit tests; integration phases main, restart, corrupt-state recovery, visual and gate; install from the Standard ZIP; and rename, drag-move and delete through DBeaver's Projects view after a restart, with plain DBeaver, Workspace Tabs, and Workspace Tabs plus SQL Ghost Text 3.3.0. Windows and macOS are not verified.
+
 ## 1.0.0-rc.1 (pre-release)
 Release candidate: beta.3 as accepted, plus a fix for dragging several selected tabs at once. No visual change.
 

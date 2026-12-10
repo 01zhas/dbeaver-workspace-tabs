@@ -133,6 +133,23 @@ class WorkspaceModelTest {
 	}
 
 	@Test
+	void folderMoveRekeysManyTabsWithOneNotification() {
+		tabs("a", "b", "c");
+		String f = m.createFolder(WorkspaceModel.ROOT, "F");
+		m.move(List.of(t("b")), f, -1);
+		m.setPinned(t("a").id(), true);
+		int[] fired = { 0 };
+		m.addListener((containers, structural) -> fired[0]++);
+		m.renameTabKeys(java.util.Map.of(t("a").id(), t("a2").id(), t("b").id(), t("b2").id(), "file:/unknown", t("x").id()));
+		assertEquals(1, fired[0]);
+		assertTrue(m.tab(t("a2").id()).pinned());
+		assertEquals(List.of(t("b2")), m.childrenOf(f));
+		assertNull(m.tab(t("x").id()));
+		assertEquals(List.of(t("a2").id(), t("b2").id(), t("c").id()).stream().sorted().toList(),
+				m.tabKeys().stream().sorted().toList());
+	}
+
+	@Test
 	void rekeyOverStaleEntryReplacesIt() {
 		tabs("a", "b");
 		m.renameTabKey(t("a").id(), t("b").id());

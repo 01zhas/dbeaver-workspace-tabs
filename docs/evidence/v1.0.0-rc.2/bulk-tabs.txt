@@ -1,0 +1,15 @@
+# workspace tabs view: true
+# workspace tabs view: true
+#   editors 100 (loaded 1, connected 0, missing [])
+#   rows 100 rows
+#   metadata [] entries on missing files []
+OP rename folder, 99 unloaded         done=true     25 ms  maxStall    152 ms  blocked    152 ms  resourceEvents 1  ok
+#   editors 100 (loaded 1, connected 0, missing [])
+#   rows 100 rows
+#   metadata [] entries on missing files []
+OP delete folder with unsaved text    done=true     14 ms  maxStall     20 ms  blocked      0 ms  resourceEvents 1  ok
+# unsaved editor of s99.sql kept=true dirty=true text kept=true
+#   editors 1 (loaded 1, connected 0, missing [s99.sql])
+#   rows [*<none> s99]
+#   metadata [] entries on missing files []
+# DONE

@@ -1,0 +1,9 @@
+# workspace tabs view: false
+# workspace tabs view: false
+#   editors 100 (loaded 1, connected 0, missing [])
+OP rename folder, 99 unloaded         done=true     65 ms  maxStall     31 ms  blocked      0 ms  resourceEvents 1  ok
+#   editors 100 (loaded 1, connected 0, missing [s0.sql, s1.sql, s2.sql, s3.sql, s4.sql, s5.sql, s6.sql, s7.sql, s8.sql, s9.sql, s10.sql, s11.sql, s12.sql, s13.sql, s14.sql, s15.sql, s16.sql, s17.sql, s18.sql, s19.sql, s20.sql, s21.sql, s22.sql, s23.sql, s24.sql, s25.sql, s26.sql, s27.sql, s28.sql, 
+OP delete folder with unsaved text    done=true     23 ms  maxStall      3 ms  blocked      0 ms  resourceEvents 1  ok
+# unsaved editor of s99.sql kept=true dirty=true text kept=true
+#   editors 100 (loaded 1, connected 0, missing [s0.sql, s1.sql, s2.sql, s3.sql, s4.sql, s5.sql, s6.sql, s7.sql, s8.sql, s9.sql, s10.sql, s11.sql, s12.sql, s13.sql, s14.sql, s15.sql, s16.sql, s17.sql, s18.sql, s19.sql, s20.sql, s21.sql, s22.sql, s23.sql, s24.sql, s25.sql, s26.sql, s27.sql, s28.sql, 
+# DONE

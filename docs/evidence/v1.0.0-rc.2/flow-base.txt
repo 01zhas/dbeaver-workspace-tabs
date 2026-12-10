@@ -1,0 +1,24 @@
+# workspace tabs view: false
+#   editors 9 (loaded 9, connected 9, missing [])
+# workspace tabs view: false
+# second launch
+#   editors 9 (loaded 1, connected 9, missing [])
+#   dialog 'Rename script' buttons [Cancel, OK]
+OP F2 rename script         done=true     68 ms  maxStall    53 ms
+#   editors 9 (loaded 1, connected 8, missing [s0.sql])
+#   dialog 'Rename script folder' buttons [Cancel, OK]
+OP F2 rename folder         done=true     55 ms  maxStall    51 ms
+#   editors 9 (loaded 1, connected 4, missing [s0.sql, s1.sql, s2.sql, n0.sql, n1.sql])
+OP drag folder into folder  done=true   1463 ms  maxStall   311 ms
+#   editors 9 (loaded 1, connected 4, missing [s0.sql, s1.sql, s2.sql, n0.sql, n1.sql])
+OP drag script              done=true   1442 ms  maxStall   301 ms
+#   editors 9 (loaded 1, connected 3, missing [s0.sql, s1.sql, s2.sql, n0.sql, n1.sql, m0.sql])
+#   dialog 'Delete object' buttons [&Yes, Cancel]
+OP Delete script            done=true     72 ms  maxStall    51 ms
+#   editors 9 (loaded 1, connected 2, missing [s0.sql, s1.sql, s2.sql, n0.sql, n1.sql, m0.sql, d0.sql])
+#   dialog 'Delete object' buttons [&Yes, Cancel]
+OP Delete folder (nested)   done=true     59 ms  maxStall    24 ms
+#   editors 9 (loaded 1, connected 1, missing [s0.sql, s1.sql, s2.sql, n0.sql, n1.sql, m0.sql, m1.sql, d0.sql])
+# activated [s0.sql <>, s1.sql <>, s2.sql <>, n0.sql <>, n1.sql <>, m0.sql <>, m1.sql <>, d0.sql <>, d1.sql <-- del/d1>]
+#   editors 9 (loaded 9, connected 1, missing [s0.sql, s1.sql, s2.sql, n0.sql, n1.sql, m0.sql, m1.sql])
+# DONE

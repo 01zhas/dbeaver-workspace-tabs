@@ -51,6 +51,7 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 	private int splitIndex = SPLIT_INDEX_NONE;
 	private IEditorReference clonedFrom = null;
 	private IMemento[] closedMementos;
+	private IFile movedFile;
 	private final static IPreferenceStore store = Activator.getDefault().getPreferenceStore();
 	private MElementContainer parentContainer;
 	private MPart editorPart;
@@ -88,6 +89,32 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 		return key;
 	}
 
+	void setKey(String newKey) {
+		key = newKey;
+	}
+
+	/** The file this tab stands for, or null for consoles and other non-file editors. */
+	public IFile fileOf() {
+		if (movedFile != null) {
+			return movedFile;
+		}
+		try {
+			return editorReference.getEditorInput() instanceof IFileEditorInput input ? input.getFile() : null;
+		} catch (PartInitException e) {
+			return null;
+		}
+	}
+
+	/** A pinned tab whose editor is closed: remember where its file went. */
+	public void movedTo(IFile file) {
+		movedFile = file;
+		closedMementos = null; // it names the old path
+		setOriginalTitle(file.getName());
+		setProject(file.getProject());
+		setProjectName(file.getProject().getName());
+		setPath(file.getFullPath().toString());
+	}
+
 	/** The editor's input changed (file renamed or moved): keep folder, order, alias and pin. */
 	private void refreshKey() {
 		String newKey = computeKey();
@@ -96,6 +123,7 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 			key = newKey;
 			WorkspaceService.get().rekey(old, newKey);
 			TreeContentProvider.getNodesFactory().rekey(old, this);
+			WorkspaceService.get().attach(newKey, editorReference);
 		}
 	}
 
@@ -306,6 +334,17 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 
 	@Override
 	public void open() {
+		if (movedFile != null) {
+			try {
+				IWorkbenchPage page = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage();
+				String id = editorReference.getId();
+				TreeContentProvider.getNodesFactory().remove(this);
+				page.openEditor(new org.eclipse.ui.part.FileEditorInput(movedFile), id);
+			} catch (PartInitException e) {
+				e.printStackTrace();
+			}
+			return;
+		}
 		IWorkbenchPart part = getEditorReference().getPart(true);
 
 		if (part != null) {

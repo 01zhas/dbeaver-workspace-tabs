@@ -60,6 +60,20 @@ Verified: Linux aarch64, DBeaver CE 26.2.4, GTK/Xvfb, light and the DBeaver dark
 ## Independent visual review
 A separate review agent inspected the 19 real screenshots: no P0. Findings and disposition: below 200 px DBeaver itself collapses the stack header and the toolbar's overflow wraps onto a second row, rows are truncated (limitation, below 200 px the sidebar is not practical); close "X" is always visible (inherited from Vertical Tabs, unchanged); dirty marker is a literal "*" (inherited); the short hover is about 240 px wide because it adapts to content (the 350-450 px range applies to longer scripts; this deviates from the brief); the list does not right-align the close column when maximized (fixed after the review; asserted in the `visual` phase).
 
+# 1.0.0-rc.2 evidence
+Results: `docs/evidence/v1.0.0-rc.2/`. Harness: `tools/it/lifecycle.sh` with `itest-lifecycle/`. Single runs, Linux/Xvfb.
+
+UI-driven flow after a restart (9 connected scripts, nested folders, 4 pins, 2 aliases, 1 group):
+| | plain DBeaver | rc.2 | rc.2 + SQL Ghost Text |
+|---|---|---|---|
+| editors left on missing files at the end | 8 of 9 | 0 | 0 |
+| plug-in entries on missing files | - | 0 | 0 |
+| longest UI stall, F2 rename script / folder | 48 / 28 ms | 67 / 20 ms | 39 / 41 ms |
+| longest UI stall, drag folder / script | 317 / 306 ms | 316 / 316 ms | 316 / 307 ms |
+| longest UI stall, Delete script / folder | 22 / 42 ms | 44 / 44 ms | 40 / 23 ms |
+
+Folder rename with 99 unloaded editors: 31 ms plain, 152 ms rc.2 (replacing the editors). Deleting a file with unsaved text keeps the editor and the text in both.
+
 # 1.0.0-rc.1 evidence
 Build of commit 0932e2d. Logs in docs/evidence/v1.0.0/. Linux aarch64, DBeaver CE 26.2.4, GTK/Xvfb, container without network.
 

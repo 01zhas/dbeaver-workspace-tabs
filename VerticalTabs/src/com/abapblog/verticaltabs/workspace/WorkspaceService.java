@@ -78,10 +78,15 @@ public final class WorkspaceService {
 		return instance;
 	}
 
+	private final org.eclipse.core.resources.IResourceChangeListener resourceSync;
+
 	private WorkspaceService() {
 		stateDir = Path.of(Activator.getDefault().getStateLocation().toOSString());
 		loadResult = WorkspaceStore.load(stateDir, model);
 		model.addListener((containers, structural) -> scheduleSave());
+		resourceSync = new com.abapblog.verticaltabs.tree.ResourceSync();
+		org.eclipse.core.resources.ResourcesPlugin.getWorkspace().addResourceChangeListener(resourceSync,
+				org.eclipse.core.resources.IResourceChangeEvent.POST_CHANGE);
 	}
 
 	public WorkspaceModel model() {
@@ -133,12 +138,23 @@ public final class WorkspaceService {
 		if (oldKey.equals(newKey)) {
 			return;
 		}
-		Tracked t = tracked.remove(oldKey);
-		if (t != null) {
-			t.document.removeDocumentListener(t.listener);
-		}
-		index.rename(oldKey, newKey);
+		moveState(oldKey, newKey);
 		model.renameTabKey(oldKey, newKey);
+	}
+
+	/** Files were renamed or moved: their entries follow, open or not. */
+	public void rekeyAll(Map<String, String> renames) {
+		renames.forEach(this::moveState);
+		model.renameTabKeys(renames);
+	}
+
+	private void moveState(String oldKey, String newKey) {
+		detach(oldKey);
+		index.rename(oldKey, newKey);
+		String pending = pendingRenames.remove(oldKey);
+		if (pending != null) {
+			pendingRenames.put(newKey, pending);
+		}
 	}
 
 	private final Map<String, String> pendingRenames = new HashMap<>();
@@ -406,6 +422,7 @@ public final class WorkspaceService {
 			// nothing more can be done at shutdown
 		}
 		disposed = true;
+		org.eclipse.core.resources.ResourcesPlugin.getWorkspace().removeResourceChangeListener(resourceSync);
 		diskJob.cancel();
 		for (String key : new ArrayList<>(tracked.keySet())) {
 			detach(key);

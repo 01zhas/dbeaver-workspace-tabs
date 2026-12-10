@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.2
+- **Fixed:** renaming, moving or deleting a script or folder left Workspace Tabs out of date when the editor had not been loaded since the last restart: rows, pins, aliases and folders stayed on the old path, and pinned tabs of deleted scripts remained. They now follow the file or disappear (#19, found while investigating #18).
+- Editors that DBeaver leaves on the old path (restored, never loaded) are replaced by one on the new path, or closed when the file was deleted. They can move to the end of DBeaver's own editor tab bar. Editors with unsaved text are never touched.
+- A folder move now updates all its entries in one pass.
+
 ## 1.0.0-rc.1
 Release candidate of 1.0.0: the accepted beta.3 look and behaviour, plus one fix.
 - **Fixed:** dragging a multi-selection moved only the tab under the pointer. Activating on mouse down collapsed the selection before the drag began; a press on an already selected row of a multi-selection now activates on mouse up.
