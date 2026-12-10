@@ -5,7 +5,7 @@
 Organize dozens or hundreds of open SQL editors in DBeaver: nested folders, inline rename, hover preview of the real SQL, instant search.
 A fork of [Vertical Tabs](https://github.com/fidley/VerticalTabs) by Łukasz Pęgiel (MIT). Independent of SQL Ghost Text.
 
-**Status: 1.0.0-rc.2 (release candidate, pre-release).** Verified on Linux; Windows and macOS are not yet verified. See [known limitations](#known-limitations).
+**Status: 1.0.0-rc.3 (release candidate, pre-release).** A reported freeze and wrong-folder deletion are unresolved ([#18](https://github.com/01zhas/dbeaver-workspace-tabs/issues/18)). Verified on Linux; Windows and macOS are not yet verified. See [known limitations](#known-limitations).
 
 ## Native connection colors
 Rows use the same colors as DBeaver\'s own editor tabs (connection color, else connection type color; light and dark; hover and selected states) and update live. No extra dots or strips. The integration test compares pixels of the native tab and the vertical row.
@@ -51,7 +51,9 @@ Real DBeaver 26.2.4, Docker/Xvfb on an M3 Pro, 11 CPUs. p95 in ms:
 Full method and raw logs: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Known limitations
-- A reported freeze during rename, move and delete is not reproduced yet ([#18](https://github.com/01zhas/dbeaver-workspace-tabs/issues/18)).
+- A freeze of about a minute on folder rename and delete, and a report of the wrong folder being deleted, are not reproduced or fixed ([#18](https://github.com/01zhas/dbeaver-workspace-tabs/issues/18)). Check which row is highlighted before deleting.
+- Three connection-colour checks of the integration suite fail ([#21](https://github.com/01zhas/dbeaver-workspace-tabs/issues/21)).
+- When the view is too wide for the SQL preview to open beside it, the preview may cover rows below ([#22](https://github.com/01zhas/dbeaver-workspace-tabs/issues/22), not verified).
 - Search p95 at 500 editors was 106 ms in beta.1 (target 100); not re-measured in beta.3.
 - Not verified: Windows, native macOS, x86_64, high-DPI scaling, a real mouse drag-and-drop gesture, SQL Ghost Text side by side, DBeaver versions other than 26.2.4. Light and DBeaver dark theme are verified on Linux.
 - Below about 200 px sidebar width DBeaver collapses the stack header and the toolbar wraps; rows are truncated. Use 240 px or wider.

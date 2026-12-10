@@ -1,0 +1,9 @@
+PASS a renamed nested folder shows its new name at once
+PASS a renamed parent folder shows its new name at once
+PASS double-click collapses a folder
+PASS double-click expands it again
+PASS a click on the row below a hovered folder selects that row
+PASS the selected folder stays selected
+PASS double-click opens the script when that is the navigation preference
+PASS Delete on a folder with a subfolder closes exactly its scripts (3)
+PASS Delete folder removes the folder that was clicked and keeps its subfolder [Parent renamed, Inner renamed, Child]

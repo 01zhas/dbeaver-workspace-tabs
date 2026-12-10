@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc.3
+- **Fixed:** a renamed folder kept its old name until an unrelated rebuild of the list.
+- **Fixed:** every redraw of the list moved the selection to the active script.
+- **Fixed:** a folder tooltip opened over the next row and swallowed the click meant for it. Row tooltips are removed.
+- **Fixed:** the Delete key on a folder with subfolders failed with ClassCastException.
+- **Fixed:** with "open at double click", a double click started a rename instead of opening.
+- Unresolved: the reported freeze and wrong-folder deletion (#18); three colour checks (#21).
+
 ## 1.0.0-rc.2
 - **Fixed:** renaming, moving or deleting a script or folder left Workspace Tabs out of date when the editor had not been loaded since the last restart: rows, pins, aliases and folders stayed on the old path, and pinned tabs of deleted scripts remained. They now follow the file or disappear (#19, found while investigating #18).
 - Editors that DBeaver leaves on the old path (restored, never loaded) are replaced by one on the new path, or closed when the file was deleted. They can move to the end of DBeaver's own editor tab bar. Editors with unsaved text are never touched.

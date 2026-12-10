@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.0.0-rc.3 (pre-release)
+Five fixes for the folders and rows of the Workspace Tabs view:
+1. A renamed folder shows its new name at once.
+2. The selection no longer jumps to the active script when the list redraws.
+3. A click on the row below a hovered folder is no longer lost to its tooltip (row tooltips are removed; the SQL preview for scripts stays).
+4. The Delete key works on a folder that contains subfolders: it closes the scripts in it and in its subfolders.
+5. With "open at double click" set, a double click opens the script instead of starting a rename (F2 still renames).
+
+**Still unresolved, not claimed fixed:**
+- A freeze of about a minute when renaming or deleting folders, reported with rc.2, has not been reproduced (#18).
+- A report that deleting a parent folder removed an inner folder instead has not been reproduced (#18). Fixes 2 and 3 remove two ways the wrong row could stay selected, but whether that caused the report is not established. **Check which row is highlighted before deleting.**
+- Three connection-colour checks of the integration suite fail on this build and on rc.2 (#21). It is not yet established whether the product or the test is wrong.
+
+If DBeaver freezes or a file operation hits the wrong folder, please add the DBeaver log to #18.
+
 ## 1.0.0-rc.2 (pre-release)
 Fixes stale entries after renaming, moving or deleting scripts and folders. Pins, aliases and folders now follow the file; deleted scripts disappear. No visual change.
 

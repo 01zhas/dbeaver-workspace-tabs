@@ -1,3 +1,19 @@
+# 1.0.0-rc.3 evidence
+Results: `docs/evidence/v1.0.0-rc.3/`. Build 1.0.0.202612101633, DBeaver CE 26.2.4, Linux aarch64, Xvfb. Single runs.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 36/36 |
+| Panel, real mouse and keyboard (`tools/it/lifecycle.sh panel`) | rc.3 9/9; rc.2 3/9 |
+| Same with SQL Ghost Text 3.3.0, first-run window closed (build before rc.3, same code) | 9/9 |
+| Install from Portable ZIP: main, restart, corrupt | 0 failures |
+| Install from Portable ZIP: visual | 3 colour failures, also on rc.2 (#21) |
+| Install from Standard ZIP: main | 0 failures |
+| Standard ZIP with SQL Ghost Text: gate | 0 failures |
+| Standard ZIP with SQL Ghost Text: main | 3 failures (inline rename ×2, hover), identical on rc.2; cause not established |
+
+Not reproduced: the reported freeze and wrong-folder deletion (#18).
+
 # Test and performance evidence (1.0.0-beta.1)
 
 ## Environment
