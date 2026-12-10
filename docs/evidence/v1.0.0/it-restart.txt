@@ -1,0 +1,7 @@
+# phase restart  OpenJDK 64-Bit Server VM Linux aarch64
+PASS load expectations (0 ms)
+PASS view and persisted state restored after restart (457 ms)
+PASS restored editors are listed under their folders (406 ms)
+PASS alias of file script survived restart (0 ms)
+PASS pinned flag persisted (0 ms)
+# DONE failures=0

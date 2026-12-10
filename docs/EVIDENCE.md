@@ -59,3 +59,15 @@ Verified: Linux aarch64, DBeaver CE 26.2.4, GTK/Xvfb, light and the DBeaver dark
 
 ## Independent visual review
 A separate review agent inspected the 19 real screenshots: no P0. Findings and disposition: below 200 px DBeaver itself collapses the stack header and the toolbar's overflow wraps onto a second row, rows are truncated (limitation, below 200 px the sidebar is not practical); close "X" is always visible (inherited from Vertical Tabs, unchanged); dirty marker is a literal "*" (inherited); the short hover is about 240 px wide because it adapts to content (the 350-450 px range applies to longer scripts; this deviates from the brief); the list does not right-align the close column when maximized (fixed after the review; asserted in the `visual` phase).
+
+# 1.0.0-rc.1 evidence
+Build of commit 0932e2d. Logs in docs/evidence/v1.0.0/. Linux aarch64, DBeaver CE 26.2.4, GTK/Xvfb, container without network.
+
+| Gate | Result |
+|---|---|
+| main, restart, corrupt (Portable ZIP) | 0 failures |
+| main (Standard ZIP) | 0 failures |
+| visual: native colors, hover, width sweep, resize, light/dark | 0 failures |
+| gate: pointer drag of one and of two selected tabs, folder into own subfolder rejected, 15 hover/view cycles without leaked SWT resources, SQL Ghost Text 3.3.0 active alongside | 0 failures |
+
+Not verified: Windows, native macOS, x86_64 (#6), high-DPI (#17), 500-editor tree/search/hover timings (#16), DBeaver other than 26.2.4.

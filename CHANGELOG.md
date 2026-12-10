@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.1
+Release candidate of 1.0.0: the accepted beta.3 look and behaviour, plus one fix.
+- **Fixed:** dragging a multi-selection moved only the tab under the pointer. Activating on mouse down collapsed the selection before the drag began; a press on an already selected row of a multi-selection now activates on mouse up.
+- Release gates added to the real-DBeaver suite: pointer-driven drag and drop, SWT resource lifecycle, coexistence with SQL Ghost Text 3.3.0.
+
 ## 1.0.0-beta.3
 Native look and layout stabilization.
 - **Connection colors:** rows reproduce DBeaver's own colored editor tabs. The color comes from the same resolution (connection color, then connection type), is blended with the same arithmetic as `DBeaverCTabFolderRenderer` (unselected: tinted fill, hover: lighter, selected: the connection color), and follows the light/dark theme. It updates when connections or colors change. Verified pixel-equal to the native tabs in the real-DBeaver integration test (light and dark). No dots, strips or custom palette.

@@ -5,9 +5,7 @@
 Organize dozens or hundreds of open SQL editors in DBeaver: nested folders, inline rename, hover preview of the real SQL, instant search.
 A fork of [Vertical Tabs](https://github.com/fidley/VerticalTabs) by Łukasz Pęgiel (MIT). Independent of SQL Ghost Text.
 
-**Status: 1.0.0-beta.3 (pre-release).** See [known limitations](#known-limitations).
-
-![Demo: folders, hover preview, search](docs/media/demo.gif)
+**Status: 1.0.0-rc.1 (release candidate, pre-release).** Verified on Linux; Windows and macOS are not yet verified. See [known limitations](#known-limitations).
 
 ## Native connection colors
 Rows use the same colors as DBeaver\'s own editor tabs (connection color, else connection type color; light and dark; hover and selected states) and update live. No extra dots or strips. The integration test compares pixels of the native tab and the vertical row.

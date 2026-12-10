@@ -1,0 +1,41 @@
+# phase gate  OpenJDK 64-Bit Server VM Linux aarch64
+info ghost welcome dialog answered: Ghost provider enabled
+info sash child PartSashContainerImpl id=null data=2500 rendered=true visible=true widget=Rectangle
+info sash child PartSashContainerImpl id=null data=7500 rendered=true visible=true widget=Rectangle
+PASS gate: setup (3483 ms)
+info dnd source=true target=true manual=true searching=false
+info drag from Point {52, 240} to Point {52, 332} (Target (0)), tree on screen Rectangle {2, 182, 319, 336}
+info dragStart doit=true sel=[<none> gate_0 General/Scripts/gate_0.sql ]
+info dragEnter detail=2 ops=2
+info dragOver detail=2 item=<none> gate_1 transferSel=null viewerSel=[<none> gate_0 General/Scripts/gate_0.sql ]
+info dragOver detail=2 item=<none> gate_2 transferSel=null viewerSel=[<none> gate_0 General/Scripts/gate_0.sql ]
+info dragOver detail=2 item=<none> gate_3 transferSel=null viewerSel=[<none> gate_0 General/Scripts/gate_0.sql ]
+info dragOver detail=2 item=Target (0) transferSel=null viewerSel=[<none> gate_0 General/Scripts/gate_0.sql ]
+info dragSetData
+info drop detail=2 item=TreeItem {Target (0)}
+info dragFinished doit=true detail=2
+PASS real mouse drag: one tab into a folder (4425 ms)
+info selection after click and ctrl-click: [<none> gate_1 General/Scripts/gate_1.sql , <none> gate_2 General/Scripts/gate_2.sql ]
+info drag from Point {52, 240} to Point {52, 309} (Target (1)), tree on screen Rectangle {2, 182, 319, 336}
+info dragStart doit=true sel=[<none> gate_1 General/Scripts/gate_1.sql , <none> gate_2 General/Scripts/gate_2.sql ]
+info dragEnter detail=2 ops=2
+info dragOver detail=2 item=<none> gate_2 transferSel=null viewerSel=[<none> gate_1 General/Scripts/gate_1.sql , <none> gate_2 General/Scripts/gate_2.sql ]
+info dragOver detail=2 item=<none> gate_3 transferSel=null viewerSel=[<none> gate_1 General/Scripts/gate_1.sql , <none> gate_2 General/Scripts/gate_2.sql ]
+info dragOver detail=2 item=Target (1) transferSel=null viewerSel=[<none> gate_1 General/Scripts/gate_1.sql , <none> gate_2 General/Scripts/gate_2.sql ]
+info dragSetData
+info drop detail=2 item=TreeItem {Target (1)}
+info dragFinished doit=true detail=2
+PASS real mouse drag: two selected tabs into a folder (7420 ms)
+info drag from Point {52, 263} to Point {70, 286} (Inner (0)), tree on screen Rectangle {2, 182, 319, 336}
+info dragStart doit=true sel=[Target Target ]
+info dragEnter detail=2 ops=2
+info dragOver detail=0 item=Target (3) transferSel=null viewerSel=[Target Target ]
+info dragOver detail=2 item=Target (3) transferSel=null viewerSel=[Target Target ]
+info dragOver detail=0 item=Inner (0) transferSel=null viewerSel=[Target Target ]
+info dragFinished doit=false detail=0
+PASS real mouse drag: a folder cannot be dropped into its own subfolder (5164 ms)
+info shells before 2 after 2 leaks 0
+PASS SWT lifecycle: no undisposed resources or windows after 15 hover/view cycles (20704 ms)
+info ghost 3.3.0.v202612062009 state 32
+PASS SQL Ghost Text coexistence (2052 ms)
+# DONE failures=0
