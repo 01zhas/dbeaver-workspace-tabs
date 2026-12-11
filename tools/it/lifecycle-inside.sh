@@ -16,6 +16,10 @@ printf '%s\n' eclipse.preferences.version=1 sample.database.canceled=true ui.sho
   tipOfTheDayInitializer.notFirstRun=true ui.auto.update.check=false >"$settings/org.jkiss.dbeaver.core.prefs"
 cp "$settings/org.jkiss.dbeaver.core.prefs" "$settings/org.jkiss.dbeaver.ui.app.standalone.prefs"
 printf '%s\n' eclipse.preferences.version=1 REUSE_OPEN_EDITORS_BOOLEAN=false >"$settings/org.eclipse.ui.workbench.prefs"
+# SQL Ghost Text (when installed): skip its application-modal first-run dialog, which would swallow posted
+# key and mouse events; choose the Ghost provider as the dialog's default answer would.
+printf '%s\n' eclipse.preferences.version=1 welcomeSeen=true providerPrompted=true completionProvider=ghost \
+  >"$settings/dev.sqlghost.dbeaver.prefs"
 if grep -q '^flow' "$OUT/sizes"; then # nested folders, every script bound to a (never reachable) connection
   echo database.editor.connect.on.activate=false >>"$settings/org.jkiss.dbeaver.core.prefs"
   python3 -I - "$WS/General" <<'PY'
