@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Changed:** the Delete key on a folder now removes the folder the same way as "Delete folder (keeps scripts)": its subfolders and scripts move up one level and no script is closed. Before, it closed every script in the folder and in all its subfolders, and left the folders. On a script, Delete still closes it (#18).
+
 ## 1.0.0-rc.3
 - **Fixed:** a renamed folder kept its old name until an unrelated rebuild of the list.
 - **Fixed:** every redraw of the list moved the selection to the active script.

@@ -604,6 +604,7 @@ public class Probe implements IStartup {
 
 	private void panel() throws Exception {
 		IProject p = ResourcesPlugin.getWorkspace().getRoot().getProject("General");
+		p.refreshLocal(IResource.DEPTH_INFINITE, null); // Scripts/ was created on disk before the start
 		IFolder dir = folder(p, "panel");
 		page.getWorkbenchWindow().getShell().setBounds(0, 0, 1600, 1000);
 		for (int i = 0; i < 6; i++) {
@@ -692,7 +693,23 @@ public class Probe implements IStartup {
 		click("Parent", 1, 1);
 		key("Delete");
 		panelState("after selecting Parent and pressing Delete");
-		verify("Delete on a folder with a subfolder closes exactly its scripts (3)", page.getEditorReferences().length == editors - 3);
+		List<String> afterKey = new ArrayList<>();
+		for (Object f : (java.util.Collection<?>) call(model(), "folders")) {
+			afterKey.add((String) call(f, "name"));
+		}
+		verify("Delete on a folder removes that folder, keeps its subfolder and closes no script " + afterKey + " editors "
+				+ editors + " -> " + page.getEditorReferences().length, page.getEditorReferences().length == editors
+						&& !afterKey.contains("Parent renamed") && afterKey.contains("Inner renamed"));
+		var innerRow = row("Inner renamed");
+		verify("the subfolder keeps its scripts after its parent is deleted (2)", innerRow.getText().startsWith("Inner renamed (2)"));
+		int before = page.getEditorReferences().length;
+		click("q5", 1, 1); // a click activates the script's editor: give the keyboard back to the list, as a user does
+		page.activate(page.findView("com.abapblog.verticaltabs.view"));
+		tabsViewer.getTree().setFocus();
+		pump(500);
+		key("Delete");
+		panelState("after selecting script q5 and pressing Delete");
+		verify("Delete on a script still closes it", page.getEditorReferences().length == before - 1);
 
 		Object model2 = model();
 		Object outer = call(model2, "createFolder", "", "Outer");
