@@ -16,7 +16,12 @@ import com.abapblog.verticaltabs.tree.nodes.ITreeNode;
 import com.abapblog.verticaltabs.tree.nodes.ProjectNode;
 import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.views.VTView;
+import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
+/**
+ * Delete key in the view: closes the selected scripts. A selected folder is removed the same way as "Delete folder
+ * (keeps scripts)": its contents move up one level and nothing is closed. Only a project row closes its scripts.
+ */
 public class CloseSelectedTabNodes implements IHandler {
 
 	@Override
@@ -34,6 +39,7 @@ public class CloseSelectedTabNodes implements IHandler {
 	@Override
 	public Object execute(ExecutionEvent event) throws ExecutionException {
 		List<IEditorReference> editorReferencesToClose = new ArrayList<>();
+		List<String> foldersToDelete = new ArrayList<>();
 		IStructuredSelection selection;
 		selection = (IStructuredSelection) VTView.getTreeViewer().getSelection();
 		for (Object selectedNode : selection) {
@@ -43,9 +49,15 @@ public class CloseSelectedTabNodes implements IHandler {
 					continue;
 				editorReferencesToClose.add(tabNode.getEditorReference());
 			}
-			if (selectedNode instanceof GroupNode || selectedNode instanceof ProjectNode) {
+			if (selectedNode instanceof GroupNode g) {
+				foldersToDelete.add(g.getFolderId());
+			}
+			if (selectedNode instanceof ProjectNode) {
 				addScripts((ITreeNode) selectedNode, editorReferencesToClose);
 			}
+		}
+		for (String id : foldersToDelete) {
+			WorkspaceService.get().model().deleteFolder(id);
 		}
 		if (editorReferencesToClose.size() > 0)
 			CloseEditor.closeEditors(
@@ -54,7 +66,7 @@ public class CloseSelectedTabNodes implements IHandler {
 		return null;
 	}
 
-	/** A folder holds scripts and further folders. */
+	/** A project row holds scripts (and, in principle, further rows). */
 	private static void addScripts(ITreeNode folder, List<IEditorReference> into) {
 		for (ITreeNode child : folder.getChildren()) {
 			if (child instanceof TabNode tab) {

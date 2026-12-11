@@ -1,0 +1,83 @@
+# workspace tabs view: true
+## start
+   <none> q3
+   <none> q4
+   <none> q5
+   Parent (3)
+      Inner (2)
+         <none> q1
+         <none> q2
+      <none> q0
+   selected: q5.sql; editors open: 6
+## after renaming Inner (menu, Enter)
+   <none> q3
+   <none> q4
+   <none> q5
+   Parent (3)
+      Inner renamed (2)
+         <none> q1
+         <none> q2
+      <none> q0
+   selected: Inner renamed; editors open: 6
+PASS a renamed nested folder shows its new name at once
+## after renaming Parent (F2, Enter)
+   <none> q3
+   <none> q4
+   <none> q5
+   Parent renamed (3)
+      Inner renamed (2)
+         <none> q1
+         <none> q2
+      <none> q0
+   selected: Parent renamed; editors open: 6
+PASS a renamed parent folder shows its new name at once
+PASS double-click collapses a folder
+PASS double-click expands it again
+PASS a click on the row below a hovered folder selects that row
+## after the active script changed while a folder was selected
+   <none> q3
+   <none> q4
+   *<none> q5
+   Parent renamed (3)
+      Inner renamed (2)
+         <none> q1
+         <none> q2
+      <none> q0
+   selected: Inner renamed; editors open: 6
+PASS the selected folder stays selected
+## after double-click on q4, preference 'open at double click'
+   <none> q3
+   <none> q4
+   <none> q5
+   Parent renamed (3)
+      Inner renamed (2)
+         <none> q1
+         <none> q2
+      <none> q0
+   selected: q4.sql; editors open: 6
+PASS double-click opens the script when that is the navigation preference
+## after selecting Parent and pressing Delete
+   <none> q3
+   <none> q4
+   <none> q5
+   Parent renamed (0)
+      Inner renamed (0)
+   selected: Parent renamed; editors open: 3
+FAIL Delete on a folder removes that folder, keeps its subfolder and closes no script [Parent renamed, Inner renamed] editors 6 -> 3
+FAIL the subfolder keeps its scripts after its parent is deleted (2)
+## after selecting script q5 and pressing Delete
+   <none> q3
+   <none> q4
+   Parent renamed (0)
+      Inner renamed (0)
+   selected: -; editors open: 2
+PASS Delete on a script still closes it
+## after Outer > Delete folder
+   <none> q3
+   <none> q4
+   Parent renamed (0)
+      Inner renamed (0)
+   Child (0)
+   selected: -; editors open: 2
+PASS Delete folder removes the folder that was clicked and keeps its subfolder [Parent renamed, Inner renamed, Child]
+# DONE

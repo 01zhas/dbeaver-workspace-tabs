@@ -15,7 +15,7 @@ Rows use the same colors as DBeaver\'s own editor tabs (connection color, else c
 ## Features
 | | |
 |---|---|
-| Virtual nested folders | Create from the toolbar or context menu, rename, delete, color, expand/collapse, tab counts. Nothing moves on disk; deleting a folder moves its tabs to the parent and closes nothing. |
+| Virtual nested folders | Create from the toolbar or context menu, rename, delete, color, expand/collapse, tab counts. Nothing moves on disk; deleting a folder (context menu or the Delete key) moves its tabs to the parent and closes nothing. |
 | Drag and drop | Move one or many tabs and folders, no modifier key, manual order. Cycles are rejected. |
 | Inline rename | Single click activates, double click or F2 edits in place, Enter confirms, Escape cancels. Saved scripts are renamed through the Eclipse resource API; consoles get a persistent alias. Unsaved SQL, caret, undo history and connection are kept: for an editor with unsaved changes the new name shows at once and the file is renamed on save. |
 | SQL hover preview | After 500 ms (configurable) a compact IDE-style tooltip (at most about 440 x 200 px, 8 lines, "N more lines" indicator) shows script, connection, dirty state and highlighted SQL from the live document, including unsaved edits. Never activates the editor, runs SQL or touches a database. Hides on Escape, pointer exit, scroll or activation. |
