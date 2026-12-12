@@ -57,12 +57,17 @@ public final class WorkspaceStore {
 	// ---------------------------------------------------------- serialisation
 
 	static byte[] toBytes(WorkspaceModel model) {
+		return toBytes(model, false);
+	}
+
+	/** {@code all}: also tabs that do not survive a restart (consoles); undo snapshots need them. */
+	static byte[] toBytes(WorkspaceModel model, boolean all) {
 		try {
 			Document doc = newBuilder().newDocument();
 			Element root = doc.createElement("workspace");
 			root.setAttribute("version", Integer.toString(VERSION));
 			doc.appendChild(root);
-			writeContainer(doc, root, model, WorkspaceModel.ROOT);
+			writeContainer(doc, root, model, WorkspaceModel.ROOT, all);
 			Transformer t = TransformerFactory.newInstance().newTransformer();
 			t.setOutputProperty(OutputKeys.INDENT, "yes");
 			t.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
@@ -74,7 +79,7 @@ public final class WorkspaceStore {
 		}
 	}
 
-	private static void writeContainer(Document doc, Element parent, WorkspaceModel model, String container) {
+	private static void writeContainer(Document doc, Element parent, WorkspaceModel model, String container, boolean all) {
 		for (Item item : model.childrenOf(container)) {
 			if (item.kind() == Kind.FOLDER) {
 				WorkspaceModel.Folder f = model.folder(item.id());
@@ -86,8 +91,8 @@ public final class WorkspaceStore {
 				}
 				e.setAttribute("expanded", Boolean.toString(f.expanded()));
 				parent.appendChild(e);
-				writeContainer(doc, e, model, f.id());
-			} else if (EditorKey.isPersistent(item.id())) {
+				writeContainer(doc, e, model, f.id(), all);
+			} else if (all || EditorKey.isPersistent(item.id())) {
 				WorkspaceModel.TabInfo t = model.tab(item.id());
 				Element e = doc.createElement("tab");
 				e.setAttribute("key", item.id());

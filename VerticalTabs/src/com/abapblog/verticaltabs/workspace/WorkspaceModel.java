@@ -524,7 +524,7 @@ public final class WorkspaceModel {
 		if (!recording) {
 			return;
 		}
-		undo.push(WorkspaceStore.toBytes(this));
+		undo.push(WorkspaceStore.toBytes(this, true));
 		undoLabels.push(label);
 		redo.clear();
 		while (undo.size() > UNDO_LIMIT) {
@@ -549,7 +549,7 @@ public final class WorkspaceModel {
 		if (undo.isEmpty()) {
 			return false;
 		}
-		redo.push(WorkspaceStore.toBytes(this));
+		redo.push(WorkspaceStore.toBytes(this, true));
 		restoreFrom(undo.pop());
 		undoLabels.pop();
 		return true;
@@ -559,7 +559,7 @@ public final class WorkspaceModel {
 		if (redo.isEmpty()) {
 			return false;
 		}
-		undo.push(WorkspaceStore.toBytes(this));
+		undo.push(WorkspaceStore.toBytes(this, true));
 		undoLabels.push("Redo");
 		restoreFrom(redo.pop());
 		return true;
