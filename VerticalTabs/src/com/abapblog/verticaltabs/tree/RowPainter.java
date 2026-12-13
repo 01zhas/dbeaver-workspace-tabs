@@ -81,8 +81,17 @@ public final class RowPainter {
 		if (selected) {
 			e.gc.setForeground(p.outline());
 			e.gc.drawRectangle(row.x, row.y, row.width - 1, row.height - 1);
+			if (accent()) {
+				e.gc.setBackground(p.outline()); // a slim accent bar on the active script, in its connection color
+				e.gc.fillRectangle(row.x, row.y + 1, 3, row.height - 2);
+			}
 		}
 		e.detail &= ~(SWT.SELECTED | SWT.HOT | SWT.BACKGROUND);
+	}
+
+	/** Preference "accent" of this plug-in (default on): the slim bar on the selected script row. */
+	private static boolean accent() {
+		return org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.abapblog.verticaltabs").getBoolean("accent", true);
 	}
 
 	private Palette palette(TabNode node) {

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Added:** a slim accent bar in the connection color on the active script row. Preference `accent` of `com.abapblog.verticaltabs` (default on) switches it off.
 - **Changed:** the Delete key on a folder now removes the folder the same way as "Delete folder (keeps scripts)": its subfolders and scripts move up one level and no script is closed. Before, it closed every script in the folder and in all its subfolders, and left the folders. On a script, Delete still closes it (#18).
 
 ## 1.0.0-rc.3
