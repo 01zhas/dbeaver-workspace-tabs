@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- **Added:** "New script" in the Workspace Tabs toolbar, context menu and on Ctrl+N in the view: pick a connection in DBeaver's own connection dialog (type to filter, Down, Enter) and a new SQL script opens for it. It lands in the selected folder, or at the top level. Uses DBeaver's own dialog and script creation, so templates and the script folder follow DBeaver's settings.
+- **Added:** "New script" in the Workspace Tabs toolbar, on a folder's right-click menu and on Ctrl+N in the view. It creates a SQL script in the selected folder (or at the top level) without asking: with the connection most scripts of that folder use, else the connection of the active editor, else DBeaver's connection dialog. The toolbar arrow lists the folder's connections, most used first, with "Other connection..."; "New script with connection..." in the right-click menu always asks. Uses DBeaver's own dialog and script creation, so templates and the script folder follow DBeaver's settings.
 - **Changed:** the Delete key on a folder now removes the folder the same way as "Delete folder (keeps scripts)": its subfolders and scripts move up one level and no script is closed. Before, it closed every script in the folder and in all its subfolders, and left the folders. On a script, Delete still closes it (#18).
 
 ## 1.0.0-rc.3

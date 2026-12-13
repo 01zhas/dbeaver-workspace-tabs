@@ -54,6 +54,7 @@ public class VTView extends ViewPart {
 		createTreeViewer(parent);
 		IContextService contextService = getSite().getService(IContextService.class);
 		contextService.activateContext("com.abapblog.verticaltabs.view.context");
+		getViewSite().getActionBars().getToolBarManager().add(new com.abapblog.verticaltabs.handlers.NewScriptAction());
 	}
 
 	private void createTreeViewer(Composite parent) {

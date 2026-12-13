@@ -30,13 +30,6 @@
                tooltip="New folder (inside the selected folder, if any)">
          </command>
          <command
-               commandId="com.abapblog.verticaltabs.commands.newScript"
-               icon="platform:/plugin/org.jkiss.dbeaver.ui/icons/sql/sql_script_create.svg"
-               label="New script"
-               style="push"
-               tooltip="New SQL script: choose a connection (in the selected folder, if any)">
-         </command>
-         <command
                commandId="com.abapblog.verticaltabs.commands.undoOrganize"
                icon="icons/undo_organize.png"
                label="Undo organization"
@@ -147,7 +140,12 @@
             locationURI="popup:com.abapblog.verticaltabs.view">
          <command
                commandId="com.abapblog.verticaltabs.commands.newScript"
-               label="New script..."
+               label="New script"
+               style="push">
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.newScriptWithConnection"
+               label="New script with connection..."
                style="push">
          </command>
          <command
@@ -521,6 +519,12 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScript"
             id="com.abapblog.verticaltabs.commands.newScript"
             name="New script">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScriptWithConnection"
+            id="com.abapblog.verticaltabs.commands.newScriptWithConnection"
+            name="New script with connection...">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"

@@ -67,21 +67,39 @@ public final class WorkspaceHandlers {
 		}
 	}
 
-	/** New SQL script: pick a connection, the tab lands in the selected folder (or at the top level). */
+	/** Folder a new script goes to: the selected folder, the folder of the selected script, else the top level. */
+	public static String targetFolder() {
+		Object first = selection().getFirstElement();
+		if (first instanceof GroupNode g) {
+			return g.getFolderId();
+		}
+		if (first instanceof TabNode t && model().tab(t.getKey()) != null) {
+			String c = model().tab(t.getKey()).container();
+			if (c != null) {
+				return c;
+			}
+		}
+		return WorkspaceModel.ROOT;
+	}
+
+	private static org.eclipse.swt.widgets.Shell shell() {
+		return VTView.getTreeViewer().getTree().getShell();
+	}
+
+	/** New SQL script with the folder's most common connection, else the current one, else asks. */
 	public static class NewScript extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
-			String parent = WorkspaceModel.ROOT;
-			Object first = selection().getFirstElement();
-			if (first instanceof GroupNode g) {
-				parent = g.getFolderId();
-			} else if (first instanceof TabNode t) {
-				String c = model().tab(t.getKey()) == null ? null : model().tab(t.getKey()).container();
-				if (c != null) {
-					parent = c;
-				}
-			}
-			com.abapblog.verticaltabs.workspace.NewScript.create(VTView.getTreeViewer().getTree().getShell(), parent);
+			com.abapblog.verticaltabs.workspace.NewScript.create(shell(), targetFolder(), null);
+			return null;
+		}
+	}
+
+	/** New SQL script: always asks for the connection in DBeaver's dialog. */
+	public static class NewScriptWithConnection extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			com.abapblog.verticaltabs.workspace.NewScript.createWithDialog(shell(), targetFolder());
 			return null;
 		}
 	}
