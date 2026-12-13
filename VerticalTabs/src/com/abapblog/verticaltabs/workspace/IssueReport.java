@@ -19,6 +19,10 @@ public final class IssueReport {
 	private static final Pattern TOKEN = Pattern.compile("\\b[A-Za-z0-9+/_-]{24,}={0,2}");
 	private static final Pattern QUOTED = Pattern.compile("'[^'\\r\\n]*'|\"[^\"\\r\\n]*\"");
 
+	private static final Pattern FRAME = Pattern.compile("at [\\w.$/<>]+\\([\\w.$<>]+(:\\d+)?\\)");
+	private static final Pattern ELISION = Pattern.compile("\\.\\.\\. \\d+ (more|common frames omitted)");
+	private static final Pattern EXCEPTION = Pattern.compile("(Caused by: )?[\\w.$]+(Exception|Error|Throwable)(:.*)?");
+
 	private IssueReport() {
 	}
 
@@ -73,15 +77,22 @@ public final class IssueReport {
 				continue;
 			}
 			StringBuilder out = new StringBuilder();
+			boolean inStack = false;
 			for (String line : entry.split("\n")) {
 				String t = line.strip();
-				if (t.startsWith("!ENTRY ")) {
+				if (t.startsWith("!ENTRY ") || t.startsWith("!SUBENTRY ")) {
+					inStack = false;
 					out.append(sanitize(t)).append('\n');
-				} else if (t.startsWith("at ") || t.startsWith("... ")) {
+				} else if (t.startsWith("!STACK")) {
+					inStack = true;
+					out.append(sanitize(t)).append('\n');
+				} else if (t.startsWith("!")) {
+					inStack = false; // !MESSAGE and anything else: free text, dropped
+				} else if (inStack && FRAME.matcher(t).matches()) {
 					out.append("  ").append(t).append('\n');
-				} else if (t.startsWith("!STACK") || t.startsWith("!SUBENTRY")) {
-					out.append(sanitize(t)).append('\n');
-				} else if (t.matches("^(Caused by: )?[\\w.$]+(Exception|Error)(:.*)?$")) {
+				} else if (inStack && ELISION.matcher(t).matches()) {
+					out.append("  ").append(t).append('\n');
+				} else if (inStack && EXCEPTION.matcher(t).matches()) {
 					out.append(t.replaceAll("^((Caused by: )?[\\w.$]+):.*$", "$1")).append('\n');
 				}
 			}

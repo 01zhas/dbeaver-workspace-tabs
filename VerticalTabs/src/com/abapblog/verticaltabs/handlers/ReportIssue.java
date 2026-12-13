@@ -71,9 +71,15 @@ public class ReportIssue extends AbstractHandler {
 			if (!Files.isRegularFile(log)) {
 				return "";
 			}
-			byte[] all = Files.readAllBytes(log);
-			int from = Math.max(0, all.length - 512 * 1024);
-			String text = new String(all, from, all.length - from, StandardCharsets.UTF_8);
+			int max = 512 * 1024;
+			byte[] tail;
+			try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(log.toFile(), "r")) {
+				long size = file.length();
+				tail = new byte[(int) Math.min(size, max)];
+				file.seek(size - tail.length);
+				file.readFully(tail);
+			}
+			String text = new String(tail, StandardCharsets.UTF_8);
 			return IssueReport.logExcerpt(text,
 					List.of("com.abapblog.verticaltabs", "dev.sqlghost", "dev.dataprofiler", "workspacetabs"), 5);
 		} catch (Exception e) {
