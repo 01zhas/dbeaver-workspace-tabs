@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Added:** "Report issue…" in the view menu (replaces "Feedback, Bugs & Enhancements"). It shows an editable report with plug-in versions, DBeaver, OS and Java, plus an anonymised log excerpt (messages removed, no SQL, names, paths or data), and opens a prefilled GitHub issue. Nothing is sent by the plug-in.
 - **Changed:** the Delete key on a folder now removes the folder the same way as "Delete folder (keeps scripts)": its subfolders and scripts move up one level and no script is closed. Before, it closed every script in the folder and in all its subfolders, and left the folders. On a script, Delete still closes it (#18).
 
 ## 1.0.0-rc.3
