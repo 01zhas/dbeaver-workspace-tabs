@@ -37,6 +37,7 @@ public final class RowPainter {
 	private RowPainter(Tree tree) {
 		this.tree = tree;
 		tree.addListener(SWT.EraseItem, this::erase);
+		tree.addListener(SWT.PaintItem, this::accentBar);
 		tree.addListener(SWT.MouseMove, e -> setHot(tree.getItem(new Point(e.x, e.y))));
 		tree.addListener(SWT.MouseExit, e -> setHot(null));
 		tree.addListener(SWT.Dispose, e -> hot = null);
@@ -81,12 +82,29 @@ public final class RowPainter {
 		if (selected) {
 			e.gc.setForeground(p.outline());
 			e.gc.drawRectangle(row.x, row.y, row.width - 1, row.height - 1);
-			if (accent()) {
-				e.gc.setBackground(p.outline()); // a slim accent bar on the active script, in its connection color
-				e.gc.fillRectangle(row.x, row.y + 1, 3, row.height - 2);
-			}
 		}
 		e.detail &= ~(SWT.SELECTED | SWT.HOT | SWT.BACKGROUND);
+	}
+
+	/**
+	 * A 4 px bar at the left edge of the selected script row: the connection color when the script has one,
+	 * otherwise a darker shade of the theme's selection color, so it reads on any theme.
+	 */
+	private void accentBar(Event e) {
+		if (!(e.item instanceof TreeItem item) || !(item.getData() instanceof TabNode node) || (e.detail & SWT.SELECTED) == 0 || !accent()) {
+			return;
+		}
+		Palette p = palette(node);
+		if (p != null) {
+			e.gc.setBackground(p.outline());
+			e.gc.fillRectangle(0, e.y, 4, e.height);
+			return;
+		}
+		org.eclipse.swt.graphics.RGB sel = tree.getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION).getRGB();
+		Color bar = new Color(tree.getDisplay(), sel.red * 6 / 10, sel.green * 6 / 10, sel.blue * 6 / 10); // darker than the selection fill, so it shows against the row and the tree background
+		e.gc.setBackground(bar);
+		e.gc.fillRectangle(0, e.y, 4, e.height);
+		bar.dispose();
 	}
 
 	/** Preference "accent" of this plug-in (default on): the slim bar on the selected script row. */
