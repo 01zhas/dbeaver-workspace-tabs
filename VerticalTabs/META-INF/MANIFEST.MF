@@ -24,7 +24,9 @@ Require-Bundle: org.eclipse.ui,
  org.eclipse.core.expressions,
  org.jkiss.dbeaver.ui.editors.base;resolution:=optional,
  org.jkiss.dbeaver.model;resolution:=optional,
- org.jkiss.dbeaver.ui;resolution:=optional
+ org.jkiss.dbeaver.ui;resolution:=optional,
+ org.jkiss.dbeaver.ui.navigator;resolution:=optional,
+ org.jkiss.dbeaver.ui.editors.sql;resolution:=optional
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Automatic-Module-Name: com.abapblog.verticaltabs
 Bundle-ActivationPolicy: lazy

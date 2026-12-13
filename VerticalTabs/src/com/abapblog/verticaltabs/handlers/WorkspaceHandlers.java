@@ -67,6 +67,25 @@ public final class WorkspaceHandlers {
 		}
 	}
 
+	/** New SQL script: pick a connection, the tab lands in the selected folder (or at the top level). */
+	public static class NewScript extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			String parent = WorkspaceModel.ROOT;
+			Object first = selection().getFirstElement();
+			if (first instanceof GroupNode g) {
+				parent = g.getFolderId();
+			} else if (first instanceof TabNode t) {
+				String c = model().tab(t.getKey()) == null ? null : model().tab(t.getKey()).container();
+				if (c != null) {
+					parent = c;
+				}
+			}
+			com.abapblog.verticaltabs.workspace.NewScript.create(VTView.getTreeViewer().getTree().getShell(), parent);
+			return null;
+		}
+	}
+
 	/** New top-level folder; the selected scripts move into it. */
 	public static class NewFolderWithSelection extends AbstractHandler {
 		@Override
