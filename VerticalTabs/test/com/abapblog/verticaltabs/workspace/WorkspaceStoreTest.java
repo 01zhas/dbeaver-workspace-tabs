@@ -195,4 +195,16 @@ class WorkspaceStoreTest {
 		assertEquals(3, r.folders().size());
 		assertTrue(r.folders().stream().anyMatch(f -> f.name().contains("\uD83D\uDE00")));
 	}
+
+	@Test
+	void fileNamesWithCharactersIllegalInXmlDoNotBreakSaving() {
+		WorkspaceModel m = new WorkspaceModel();
+		m.ensureTab("file:/p/a\u0001b.sql");
+		m.ensureTab("file:/p/lone\uD800.sql");
+		m.ensureTab("file:/p/ok.sql");
+		WorkspaceModel r = new WorkspaceModel();
+		assertDoesNotThrow(() -> WorkspaceStore.fromBytes(WorkspaceStore.snapshot(m), r));
+		assertNotNull(r.tab("file:/p/ok.sql"));
+		assertDoesNotThrow(() -> m.createFolder(WorkspaceModel.ROOT, "x")); // the undo snapshot is taken here
+	}
 }

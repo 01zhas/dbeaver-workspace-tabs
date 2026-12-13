@@ -79,6 +79,24 @@ public final class WorkspaceStore {
 		}
 	}
 
+	/**
+	 * A file name can hold characters XML 1.0 cannot store (control characters, lone surrogates). Writing one would make
+	 * every save and undo snapshot throw; the entry is written with U+FFFD instead and simply comes back as a new tab.
+	 */
+	static String xmlSafe(String s) {
+		StringBuilder sb = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) {
+				sb.append(c).append(s.charAt(++i));
+			} else {
+				boolean illegal = c < 0x20 && c != '\t' && c != '\n' && c != '\r' || Character.isSurrogate(c) || c == '\uFFFE' || c == '\uFFFF';
+				sb.append(illegal ? '\uFFFD' : c);
+			}
+		}
+		return sb.toString();
+	}
+
 	private static void writeContainer(Document doc, Element parent, WorkspaceModel model, String container, boolean all) {
 		for (Item item : model.childrenOf(container)) {
 			if (item.kind() == Kind.FOLDER) {
@@ -95,7 +113,7 @@ public final class WorkspaceStore {
 			} else if (all || EditorKey.isPersistent(item.id())) {
 				WorkspaceModel.TabInfo t = model.tab(item.id());
 				Element e = doc.createElement("tab");
-				e.setAttribute("key", item.id());
+				e.setAttribute("key", xmlSafe(item.id()));
 				if (t.alias() != null) {
 					e.setAttribute("alias", t.alias());
 				}
