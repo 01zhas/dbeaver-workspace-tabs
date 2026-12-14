@@ -139,6 +139,16 @@
             allPopups="false"
             locationURI="popup:com.abapblog.verticaltabs.view">
          <command
+               commandId="com.abapblog.verticaltabs.commands.newScript"
+               label="New script"
+               style="push">
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.newScriptWithConnection"
+               label="New script with connection..."
+               style="push">
+         </command>
+         <command
                commandId="com.abapblog.verticaltabs.commands.newFolder"
                label="New folder"
                style="push">
@@ -506,6 +516,18 @@
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScript"
+            id="com.abapblog.verticaltabs.commands.newScript"
+            name="New script">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScriptWithConnection"
+            id="com.abapblog.verticaltabs.commands.newScriptWithConnection"
+            name="New script with connection...">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewFolder"
             id="com.abapblog.verticaltabs.commands.newFolder"
             name="New folder">
@@ -636,6 +658,12 @@
    </extension>
    <extension
          point="org.eclipse.ui.bindings">
+      <key
+            commandId="com.abapblog.verticaltabs.commands.newScript"
+            contextId="com.abapblog.verticaltabs.view.context"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+            sequence="Ctrl+N">
+      </key>
       <key
             commandId="com.abapblog.verticaltabs.commands.renameGroup"
             contextId="com.abapblog.verticaltabs.view.context"
