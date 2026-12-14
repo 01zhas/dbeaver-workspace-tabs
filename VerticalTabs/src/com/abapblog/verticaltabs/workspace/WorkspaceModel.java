@@ -233,11 +233,25 @@ public final class WorkspaceModel {
 
 	// --------------------------------------------------------------- folders
 
+	/** Lone surrogates and U+FFFE/U+FFFF cannot be written to the XML state file; saving would fail for good. */
+	private static String xmlSafe(String s) {
+		StringBuilder sb = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) {
+				sb.append(c).append(s.charAt(++i));
+			} else {
+				sb.append(Character.isSurrogate(c) || c == '\uFFFE' || c == '\uFFFF' ? ' ' : c);
+			}
+		}
+		return sb.toString();
+	}
+
 	public static String cleanName(String name) {
 		if (name == null) {
 			return "";
 		}
-		String n = name.replaceAll("[\\p{Cntrl}]", " ").trim();
+		String n = xmlSafe(name.replaceAll("[\\p{Cntrl}]", " ")).trim();
 		return n.length() > MAX_NAME ? n.substring(0, MAX_NAME).trim() : n;
 	}
 
@@ -510,7 +524,7 @@ public final class WorkspaceModel {
 		if (!recording) {
 			return;
 		}
-		undo.push(WorkspaceStore.toBytes(this));
+		undo.push(WorkspaceStore.toBytes(this, true));
 		undoLabels.push(label);
 		redo.clear();
 		while (undo.size() > UNDO_LIMIT) {
@@ -535,7 +549,7 @@ public final class WorkspaceModel {
 		if (undo.isEmpty()) {
 			return false;
 		}
-		redo.push(WorkspaceStore.toBytes(this));
+		redo.push(WorkspaceStore.toBytes(this, true));
 		restoreFrom(undo.pop());
 		undoLabels.pop();
 		return true;
@@ -545,7 +559,7 @@ public final class WorkspaceModel {
 		if (redo.isEmpty()) {
 			return false;
 		}
-		undo.push(WorkspaceStore.toBytes(this));
+		undo.push(WorkspaceStore.toBytes(this, true));
 		undoLabels.push("Redo");
 		restoreFrom(redo.pop());
 		return true;
