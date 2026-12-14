@@ -227,6 +227,9 @@ class WorkspaceModelTest {
 		assertNotNull(m.tab("mem:console-1"));
 		assertEquals(f, m.tab("mem:console-1").container());
 		assertEquals("Scratch", m.tab("mem:console-1").alias());
+	}
+
+	@Test
 	void archiveHidesFromCountsKeepsPlaceAndIsUndoable() {
 		String a = m.createFolder(WorkspaceModel.ROOT, "A");
 		tabs("x", "y");
