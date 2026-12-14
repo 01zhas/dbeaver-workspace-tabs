@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Added:** archive. Right-click folders or scripts, then "Archive (hide, can be restored)", to hide them from the panel. Nothing is deleted, moved or closed, and the place and order are kept. "Show archived" in the view menu lists them marked "archived"; "Unarchive" brings them back. Archived items are not counted in folder counters. Archive and unarchive can be undone.
 - **Changed:** the Delete key on a folder now removes the folder the same way as "Delete folder (keeps scripts)": its subfolders and scripts move up one level and no script is closed. Before, it closed every script in the folder and in all its subfolders, and left the folders. On a script, Delete still closes it (#18).
 
 ## 1.0.0-rc.3

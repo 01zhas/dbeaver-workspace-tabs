@@ -395,6 +395,38 @@ final class Suite {
 			check(model().tab(key(files.get(0))).container().equals(folders[1]), "assignment not restored");
 		});
 
+		test("archive hides scripts and folders without closing or deleting, and restores them", () -> {
+			int open = page.getEditorReferences().length;
+			String c = files.get(2).getName().replace(".sql", "");
+			viewer().expandAll();
+			settle();
+			check(rowStartingWith(c) != null, "script row missing before archive");
+			model().setArchived(List.of(Item.tab(key(files.get(2)))), true);
+			settle();
+			check(rowStartingWith(c) == null, "archived script still listed");
+			check(rowStartingWith("Reports").getText(0).contains("(2)"), "archived script still counted: " + rowStartingWith("Reports").getText(0));
+			check(page.getEditorReferences().length == open && files.get(2).exists(), "archive closed or deleted something");
+			model().setArchived(List.of(Item.folder(folders[1])), true);
+			settle();
+			check(rowStartingWith("Monthly") == null && rowStartingWith(names[0]) == null, "archived folder (or its scripts) still listed: " + dump());
+			com.abapblog.verticaltabs.tree.filters.ArchiveFilter.setShowArchived(true);
+			TreeContentProvider.refreshTree();
+			viewer().expandAll();
+			settle();
+			shot("archive-shown");
+			TreeItem shown = rowStartingWith(c);
+			check(shown != null && shown.getText(0).contains("archived"), "Show archived must list it marked: " + dump());
+			check(rowStartingWith("Monthly") != null, "Show archived must list the folder");
+			com.abapblog.verticaltabs.tree.filters.ArchiveFilter.setShowArchived(false);
+			TreeContentProvider.refreshTree();
+			model().setArchived(List.of(Item.tab(key(files.get(2))), Item.folder(folders[1])), false);
+			settle();
+			viewer().expandAll();
+			settle();
+			check(rowStartingWith(c) != null && rowStartingWith("Monthly") != null && rowStartingWith(names[0]) != null, "unarchive did not bring rows back: " + dump());
+			check(page.getEditorReferences().length == open, "editors changed");
+		});
+
 		test("invalid move (folder into its own subfolder) is rejected", () -> {
 			check(!model().move(List.of(Item.folder(folders[0])), folders[1], -1), "cycle accepted");
 		});

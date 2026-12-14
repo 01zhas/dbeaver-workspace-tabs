@@ -70,6 +70,11 @@
                label="Show only dirty editors"
                style="toggle">
          </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.showArchived"
+               label="Show archived"
+               style="toggle">
+         </command>
          <separator
                name="filterSeparator"
                visible="true">
@@ -231,6 +236,40 @@
                      <instanceof
                            value="com.abapblog.verticaltabs.tree.nodes.GroupNode">
                      </instanceof>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.archive"
+               label="Archive (hide, can be restored)"
+               style="push"
+               tooltip="Hide the selected folders and scripts from the panel. Nothing is deleted or closed; restore them via Show archived">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <or>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                     </or>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.unarchive"
+               label="Unarchive"
+               style="push"
+               tooltip="Bring back archived folders and scripts (turn on Show archived to see them)">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <or>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                     </or>
                   </iterate>
                </with>
             </visibleWhen>
@@ -503,6 +542,28 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$DeleteFolder"
             id="com.abapblog.verticaltabs.commands.ungroup"
             name="Delete folder">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$Archive"
+            id="com.abapblog.verticaltabs.commands.archive"
+            name="Archive">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$Unarchive"
+            id="com.abapblog.verticaltabs.commands.unarchive"
+            name="Unarchive">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$ShowArchived"
+            id="com.abapblog.verticaltabs.commands.showArchived"
+            name="Show archived">
+         <state
+               class="org.eclipse.ui.handlers.RegistryToggleState"
+               id="org.eclipse.ui.commands.toggleState">
+         </state>
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"

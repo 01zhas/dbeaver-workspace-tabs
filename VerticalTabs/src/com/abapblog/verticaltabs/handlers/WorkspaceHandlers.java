@@ -147,6 +147,47 @@ public final class WorkspaceHandlers {
 		}
 	}
 
+	private static List<Item> selectedItems() {
+		List<Item> items = new ArrayList<>();
+		for (Object o : selection()) {
+			if (o instanceof TabNode t) {
+				items.add(Item.tab(t.getKey()));
+			} else if (o instanceof GroupNode g) {
+				items.add(Item.folder(g.getFolderId()));
+			}
+		}
+		return items;
+	}
+
+	/** Hides the selected folders and scripts from the view. Nothing is deleted or closed. */
+	public static class Archive extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			model().setArchived(selectedItems(), true);
+			return null;
+		}
+	}
+
+	/** Brings archived folders and scripts back (they are visible while "Show archived" is on). */
+	public static class Unarchive extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			model().setArchived(selectedItems(), false);
+			return null;
+		}
+	}
+
+	/** View toggle: list archived folders and scripts, marked "archived". */
+	public static class ShowArchived extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) throws org.eclipse.core.commands.ExecutionException {
+			boolean show = !org.eclipse.ui.handlers.HandlerUtil.toggleCommandState(event.getCommand());
+			com.abapblog.verticaltabs.tree.filters.ArchiveFilter.setShowArchived(show);
+			TreeContentProvider.refreshTree();
+			return null;
+		}
+	}
+
 	public static class UndoOrganize extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
