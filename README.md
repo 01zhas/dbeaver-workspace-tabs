@@ -1,9 +1,25 @@
-<p align="center"><img src="docs/media/workspace-tabs-mark.svg" width="96" alt="Workspace Tabs logo"></p>
+<p align="center"><img src="docs/media/workspace-tabs-mark.svg" width="88" height="88" alt=""></p>
 
-# DBeaver Workspace Tabs
+<h1 align="center">Workspace Tabs</h1>
 
-Organize dozens or hundreds of open SQL editors in DBeaver: nested folders, inline rename, hover preview of the real SQL, instant search.
-A fork of [Vertical Tabs](https://github.com/fidley/VerticalTabs) by Łukasz Pęgiel (MIT). Independent of SQL Ghost Text.
+<p align="center"><strong>Organize dozens of open DBeaver SQL editors: nested folders, inline rename, hover preview of the real SQL, instant search.</strong></p>
+
+<p align="center">
+  <img alt="Status: 1.0.0-rc.3" src="https://img.shields.io/badge/status-1.0.0--rc.3-orange?style=flat-square"> 
+  <a href="#install"><img alt="DBeaver CE 26.2" src="https://img.shields.io/badge/DBeaver%20CE-26.2-2E8B74?style=flat-square"></a> 
+  <a href="#install"><img alt="Java 21+" src="https://img.shields.io/badge/Java-21%2B-0969da?style=flat-square"></a> 
+  <a href="LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a> 
+  <a href="https://github.com/01zhas/dbeaver-workspace-tabs/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/01zhas/dbeaver-workspace-tabs?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#keyboard">Keyboard</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#known-limitations">Limitations</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 **Status: 1.0.0-rc.3 (release candidate, pre-release).** A reported freeze and wrong-folder deletion are unresolved ([#18](https://github.com/01zhas/dbeaver-workspace-tabs/issues/18)). Verified on Linux; Windows and macOS are not yet verified. See [known limitations](#known-limitations).
 
@@ -65,6 +81,21 @@ See [open issues](https://github.com/01zhas/dbeaver-workspace-tabs/issues).
 
 ## Roadmap
 P1: recent and recently closed tabs, bulk actions, connection badges, close group/others, compact mode, configurable shortcuts, theme checks.
+
+## The DBeaver plug-in suite
+
+Six plug-ins by the same author. Each installs and updates on its own; [Platypus](https://github.com/01zhas/dbeaver-platypus) installs them together.
+
+<p align="center"><img src="docs/media/suite.png" alt="Marks of the six plug-ins: SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools, Platypus" width="900"></p>
+
+| Plug-in | What it adds |
+|---|---|
+| **[SQL Ghost Text](https://github.com/01zhas/dbeaver-sql-autocomplete)** | Finishes the SQL statement you were about to write |
+| **[Data Profiler](https://github.com/01zhas/dbeaver-data-profiler)** | Profile columns and chart results |
+| **Workspace Tabs** (this plug-in) | Folders, search and preview for open editors |
+| **[Multi-Caret](https://github.com/01zhas/dbeaver-multi-caret)** | Many carets and one-step SQL wrapping |
+| **[JSON Tools](https://github.com/01zhas/dbeaver-json-tools)** | JSON tree, search and copy path as SQL |
+| **[Platypus](https://github.com/01zhas/dbeaver-platypus)** | One install for the whole suite |
 
 ## Upstream attribution
 Fork of [fidley/VerticalTabs](https://github.com/fidley/VerticalTabs), MIT, Copyright (c) 2023 Łukasz Pęgiel; license retained in [LICENSE](LICENSE), see [NOTICE.md](NOTICE.md). Differences: [docs/AUDIT.md](docs/AUDIT.md). Sync upstream with `git fetch upstream && git merge upstream/main`.
