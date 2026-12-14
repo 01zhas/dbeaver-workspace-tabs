@@ -182,4 +182,29 @@ class WorkspaceStoreTest {
 		}
 		assertEquals(LoadResult.LOADED, WorkspaceStore.load(dir, new WorkspaceModel()));
 	}
+
+	@Test
+	void namesWithCharactersIllegalInXmlStillRoundTrip() throws Exception {
+		WorkspaceModel m = new WorkspaceModel();
+		m.createFolder(WorkspaceModel.ROOT, "lone \uD800 surrogate");
+		m.createFolder(WorkspaceModel.ROOT, "non\uFFFEchar");
+		m.createFolder(WorkspaceModel.ROOT, "emoji \uD83D\uDE00 ok");
+		WorkspaceStore.write(dir, WorkspaceStore.snapshot(m));
+		WorkspaceModel r = new WorkspaceModel();
+		assertEquals(LoadResult.LOADED, WorkspaceStore.load(dir, r));
+		assertEquals(3, r.folders().size());
+		assertTrue(r.folders().stream().anyMatch(f -> f.name().contains("\uD83D\uDE00")));
+	}
+
+	@Test
+	void fileNamesWithCharactersIllegalInXmlDoNotBreakSaving() {
+		WorkspaceModel m = new WorkspaceModel();
+		m.ensureTab("file:/p/a\u0001b.sql");
+		m.ensureTab("file:/p/lone\uD800.sql");
+		m.ensureTab("file:/p/ok.sql");
+		WorkspaceModel r = new WorkspaceModel();
+		assertDoesNotThrow(() -> WorkspaceStore.fromBytes(WorkspaceStore.snapshot(m), r));
+		assertNotNull(r.tab("file:/p/ok.sql"));
+		assertDoesNotThrow(() -> m.createFolder(WorkspaceModel.ROOT, "x")); // the undo snapshot is taken here
+	}
 }
