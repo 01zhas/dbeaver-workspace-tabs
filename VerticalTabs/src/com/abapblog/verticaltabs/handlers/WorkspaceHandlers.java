@@ -67,6 +67,43 @@ public final class WorkspaceHandlers {
 		}
 	}
 
+	/** Folder a new script goes to: the selected folder, the folder of the selected script, else the top level. */
+	public static String targetFolder() {
+		Object first = selection().getFirstElement();
+		if (first instanceof GroupNode g) {
+			return g.getFolderId();
+		}
+		if (first instanceof TabNode t && model().tab(t.getKey()) != null) {
+			String c = model().tab(t.getKey()).container();
+			if (c != null) {
+				return c;
+			}
+		}
+		return WorkspaceModel.ROOT;
+	}
+
+	private static org.eclipse.swt.widgets.Shell shell() {
+		return VTView.getTreeViewer().getTree().getShell();
+	}
+
+	/** New SQL script with the folder's most common connection, else the current one, else asks. */
+	public static class NewScript extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			com.abapblog.verticaltabs.workspace.NewScript.create(shell(), targetFolder(), null);
+			return null;
+		}
+	}
+
+	/** New SQL script: always asks for the connection in DBeaver's dialog. */
+	public static class NewScriptWithConnection extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			com.abapblog.verticaltabs.workspace.NewScript.createWithDialog(shell(), targetFolder());
+			return null;
+		}
+	}
+
 	/** New top-level folder; the selected scripts move into it. */
 	public static class NewFolderWithSelection extends AbstractHandler {
 		@Override
