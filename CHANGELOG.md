@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Added:** "Report issue…" in the view menu (replaces "Feedback, Bugs & Enhancements"). It shows a short editable report (plug-in, its version, DBeaver version, platform) and copies it to the clipboard. Nothing else is collected or sent.
 - **Added:** a 4 px accent bar on the selected script row, in the connection color or, without one, a darker shade of the theme's selection color. Preference `accent` of `com.abapblog.verticaltabs` (default on) switches it off.
 - **Changed:** the Delete key on a folder now removes the folder the same way as "Delete folder (keeps scripts)": its subfolders and scripts move up one level and no script is closed. Before, it closed every script in the folder and in all its subfolders, and left the folders. On a script, Delete still closes it (#18).
 

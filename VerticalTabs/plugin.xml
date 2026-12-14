@@ -439,9 +439,9 @@
                style="push">
          </command>
          <command
-               commandId="com.abapblog.verticaltabs.commands.openGithub"
+               commandId="com.abapblog.verticaltabs.commands.reportIssue"
                icon="icons/github.png"
-               label="Feedback, Bugs &amp; Enhancements"
+               label="Report issue…"
                style="push">
          </command>
       </menuContribution>
@@ -547,9 +547,9 @@
             name="Redo organization">
       </command>
       <command
-            defaultHandler="com.abapblog.verticaltabs.handlers.OpenGithub"
-            id="com.abapblog.verticaltabs.commands.openGithub"
-            name="Feedback, Bugs &amp; Enhancements">
+            defaultHandler="com.abapblog.verticaltabs.handlers.ReportIssue"
+            id="com.abapblog.verticaltabs.commands.reportIssue"
+            name="Report issue">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
