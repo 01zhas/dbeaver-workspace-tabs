@@ -216,6 +216,17 @@ class WorkspaceModelTest {
 	}
 
 	@Test
+	void undoKeepsConsoleTabsInTheirFolders() {
+		WorkspaceModel m = new WorkspaceModel();
+		String f = m.createFolder(WorkspaceModel.ROOT, "Work");
+		m.ensureTab("mem:console-1");
+		m.move(java.util.List.of(WorkspaceModel.Item.tab("mem:console-1")), f, -1);
+		m.setAlias("mem:console-1", "Scratch");
+		m.createFolder(WorkspaceModel.ROOT, "Other");
+		assertTrue(m.undo()); // undoes only "Other"
+		assertNotNull(m.tab("mem:console-1"));
+		assertEquals(f, m.tab("mem:console-1").container());
+		assertEquals("Scratch", m.tab("mem:console-1").alias());
 	void archiveHidesFromCountsKeepsPlaceAndIsUndoable() {
 		String a = m.createFolder(WorkspaceModel.ROOT, "A");
 		tabs("x", "y");

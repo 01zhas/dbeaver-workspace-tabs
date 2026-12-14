@@ -144,6 +144,16 @@
             allPopups="false"
             locationURI="popup:com.abapblog.verticaltabs.view">
          <command
+               commandId="com.abapblog.verticaltabs.commands.newScript"
+               label="New script"
+               style="push">
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.newScriptWithConnection"
+               label="New script with connection..."
+               style="push">
+         </command>
+         <command
                commandId="com.abapblog.verticaltabs.commands.newFolder"
                label="New folder"
                style="push">
@@ -478,9 +488,9 @@
                style="push">
          </command>
          <command
-               commandId="com.abapblog.verticaltabs.commands.openGithub"
+               commandId="com.abapblog.verticaltabs.commands.reportIssue"
                icon="icons/github.png"
-               label="Feedback, Bugs &amp; Enhancements"
+               label="Report issue…"
                style="push">
          </command>
       </menuContribution>
@@ -545,6 +555,15 @@
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScript"
+            id="com.abapblog.verticaltabs.commands.newScript"
+            name="New script">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScriptWithConnection"
+            id="com.abapblog.verticaltabs.commands.newScriptWithConnection"
+            name="New script with connection...">
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$Archive"
             id="com.abapblog.verticaltabs.commands.archive"
             name="Archive">
@@ -608,9 +627,9 @@
             name="Redo organization">
       </command>
       <command
-            defaultHandler="com.abapblog.verticaltabs.handlers.OpenGithub"
-            id="com.abapblog.verticaltabs.commands.openGithub"
-            name="Feedback, Bugs &amp; Enhancements">
+            defaultHandler="com.abapblog.verticaltabs.handlers.ReportIssue"
+            id="com.abapblog.verticaltabs.commands.reportIssue"
+            name="Report issue">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
@@ -697,6 +716,12 @@
    </extension>
    <extension
          point="org.eclipse.ui.bindings">
+      <key
+            commandId="com.abapblog.verticaltabs.commands.newScript"
+            contextId="com.abapblog.verticaltabs.view.context"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+            sequence="Ctrl+N">
+      </key>
       <key
             commandId="com.abapblog.verticaltabs.commands.renameGroup"
             contextId="com.abapblog.verticaltabs.view.context"

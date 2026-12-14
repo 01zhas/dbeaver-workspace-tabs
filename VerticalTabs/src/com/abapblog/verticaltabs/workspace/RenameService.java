@@ -48,7 +48,8 @@ public final class RenameService {
 	public static String targetFileName(String oldFileName, String typed) {
 		String name = typed.strip();
 		int dot = oldFileName.lastIndexOf('.');
-		if (dot > 0 && name.indexOf('.') < 0) {
+		// A typed extension is a dot and up to five letters/digits at the end ("y.txt"); "Report v1.2" or "my.report" are names.
+		if (dot > 0 && !name.matches("(?s).*\\.[A-Za-z][A-Za-z0-9]{0,4}")) {
 			return name + oldFileName.substring(dot);
 		}
 		return name;
