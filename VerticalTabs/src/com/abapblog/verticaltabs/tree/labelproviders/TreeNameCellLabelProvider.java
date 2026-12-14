@@ -24,6 +24,7 @@ import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.workspace.SearchIndex.Field;
 import com.abapblog.verticaltabs.workspace.SearchIndex.Match;
 import com.abapblog.verticaltabs.workspace.SearchIndex.Range;
+import com.abapblog.verticaltabs.workspace.WorkspaceModel;
 import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
 public class TreeNameCellLabelProvider extends StyledCellLabelProvider {
@@ -62,6 +63,7 @@ public class TreeNameCellLabelProvider extends StyledCellLabelProvider {
 			addCounters(node, styledString);
 			addSqlHit(node, styledString);
 			addSplitInfo(node, styledString);
+			addArchived(node, styledString);
 			addDescription(node, styledString);
 			cell.setText(styledString.toString());
 			cell.setStyleRanges(styledString.getStyleRanges());
@@ -121,6 +123,16 @@ public class TreeNameCellLabelProvider extends StyledCellLabelProvider {
 		if (m != null && m.matched(Field.SQL) && m.firstSqlLine() > 0) {
 			out.append("   line " + m.firstSqlLine() + ": " + m.snippet() + (m.truncated() ? " (partial)" : ""),
 					StyledString.QUALIFIER_STYLER);
+		}
+	}
+
+	/** Only visible while "Show archived" is on. */
+	private void addArchived(ITreeNode node, StyledString out) {
+		WorkspaceModel model = WorkspaceService.get().model();
+		boolean archived = node instanceof GroupNode g && model.isArchived(WorkspaceModel.Item.folder(g.getFolderId()))
+				|| node instanceof TabNode t && model.isArchived(WorkspaceModel.Item.tab(t.getKey()));
+		if (archived) {
+			out.append("  archived", StyledString.QUALIFIER_STYLER);
 		}
 	}
 

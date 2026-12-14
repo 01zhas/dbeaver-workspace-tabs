@@ -83,6 +83,7 @@ public class VTView extends ViewPart {
 
 	private void addLinkedWithProjectFilter(TreeViewer viewer) {
 		viewer.addFilter(new LinkedWithProjectFilter());
+		viewer.addFilter(new com.abapblog.verticaltabs.tree.filters.ArchiveFilter());
 
 	}
 

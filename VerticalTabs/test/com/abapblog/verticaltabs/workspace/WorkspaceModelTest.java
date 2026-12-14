@@ -228,4 +228,34 @@ class WorkspaceModelTest {
 		assertEquals(f, m.tab("mem:console-1").container());
 		assertEquals("Scratch", m.tab("mem:console-1").alias());
 	}
+
+	@Test
+	void archiveHidesFromCountsKeepsPlaceAndIsUndoable() {
+		String a = m.createFolder(WorkspaceModel.ROOT, "A");
+		tabs("x", "y");
+		assertTrue(m.move(List.of(t("x"), t("y")), a, -1));
+		assertTrue(m.setArchived(List.of(t("x")), true));
+		assertFalse(m.setArchived(List.of(t("x")), true));
+		assertEquals(1, m.countTabs(a, null));
+		assertEquals(a, m.tab(t("x").id()).container()); // not moved
+		assertEquals(0, m.indexOf(t("x")));
+		assertTrue(m.setArchived(List.of(Item.folder(a)), true));
+		assertEquals(0, m.countTabs(WorkspaceModel.ROOT, null));
+		assertTrue(m.undo());
+		assertFalse(m.folder(a).archived());
+		assertTrue(m.setArchived(List.of(t("x")), false));
+		assertEquals(2, m.countTabs(a, null));
+	}
+
+	@Test
+	void archivedStateSurvivesSaveAndUndoSnapshot() {
+		String a = m.createFolder(WorkspaceModel.ROOT, "A");
+		tabs("x");
+		m.setArchived(List.of(Item.folder(a), t("x")), true);
+		WorkspaceModel back = new WorkspaceModel();
+		WorkspaceStore.fromBytes(WorkspaceStore.toBytes(m), back);
+		assertTrue(back.folder(a).archived());
+		assertTrue(back.tab(t("x").id()).archived());
+		assertFalse(back.setArchived(List.of(Item.folder("missing")), true));
+	}
 }

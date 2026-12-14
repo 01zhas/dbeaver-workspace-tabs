@@ -108,6 +108,9 @@ public final class WorkspaceStore {
 					e.setAttribute("color", f.color());
 				}
 				e.setAttribute("expanded", Boolean.toString(f.expanded()));
+				if (f.archived()) {
+					e.setAttribute("archived", "true");
+				}
 				parent.appendChild(e);
 				writeContainer(doc, e, model, f.id(), all);
 			} else if (all || EditorKey.isPersistent(item.id())) {
@@ -119,6 +122,9 @@ public final class WorkspaceStore {
 				}
 				if (t.pinned()) {
 					e.setAttribute("pinned", "true");
+				}
+				if (t.archived()) {
+					e.setAttribute("archived", "true");
 				}
 				parent.appendChild(e);
 			}
@@ -164,14 +170,14 @@ public final class WorkspaceStore {
 				}
 				String color = e.getAttribute("color");
 				model.loadFolder(id, container, name, color.matches("#[0-9A-Fa-f]{6}") ? color : null,
-						!"false".equals(e.getAttribute("expanded")));
+						!"false".equals(e.getAttribute("expanded")), "true".equals(e.getAttribute("archived")));
 				readContainer(e, model, id, depth + 1);
 			} else if ("tab".equals(e.getTagName())) {
 				String key = e.getAttribute("key");
 				if (!key.isEmpty()) {
 					String alias = e.hasAttribute("alias") ? WorkspaceModel.cleanName(e.getAttribute("alias")) : null;
 					model.loadTab(key, container, alias == null || alias.isEmpty() ? null : alias,
-							"true".equals(e.getAttribute("pinned")));
+							"true".equals(e.getAttribute("pinned")), "true".equals(e.getAttribute("archived")));
 				}
 			}
 		}

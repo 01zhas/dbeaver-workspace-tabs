@@ -54,6 +54,7 @@ public final class WorkspaceModel {
 		String name;
 		String color; // "#RRGGBB" or null
 		boolean expanded = true;
+		boolean archived;
 		String parent = ROOT;
 
 		Folder(String id, String name) {
@@ -77,6 +78,10 @@ public final class WorkspaceModel {
 			return expanded;
 		}
 
+		public boolean archived() {
+			return archived;
+		}
+
 		public String parent() {
 			return parent;
 		}
@@ -85,6 +90,7 @@ public final class WorkspaceModel {
 	public static final class TabInfo {
 		String alias;
 		boolean pinned;
+		boolean archived;
 		String container = ROOT;
 
 		public String alias() {
@@ -93,6 +99,10 @@ public final class WorkspaceModel {
 
 		public boolean pinned() {
 			return pinned;
+		}
+
+		public boolean archived() {
+			return archived;
 		}
 
 		public String container() {
@@ -185,10 +195,13 @@ public final class WorkspaceModel {
 		return String.join(" / ", pathOf(folderId));
 	}
 
-	/** Number of tabs (recursively) under a folder that satisfy {@code isOpen}. */
+	/** Number of non-archived tabs (recursively) under a folder that satisfy {@code isOpen}. */
 	public int countTabs(String folderId, Predicate<String> isOpen) {
 		int n = 0;
 		for (Item item : childrenOf(folderId)) {
+			if (isArchived(item)) {
+				continue; // archived scripts and folders do not count
+			}
 			if (item.kind() == Kind.TAB) {
 				if (isOpen == null || isOpen.test(item.id())) {
 					n++;
@@ -198,6 +211,16 @@ public final class WorkspaceModel {
 			}
 		}
 		return n;
+	}
+
+	/** True when the item itself is archived (its own flag, not an ancestor's). */
+	public boolean isArchived(Item item) {
+		if (item.kind() == Kind.FOLDER) {
+			Folder f = folders.get(item.id());
+			return f != null && f.archived;
+		}
+		TabInfo t = tabs.get(item.id());
+		return t != null && t.archived;
 	}
 
 	public boolean isDescendant(String folderId, String maybeAncestor) {
@@ -303,6 +326,42 @@ public final class WorkspaceModel {
 		return true;
 	}
 
+	/**
+	 * Archives or restores items. Archived folders and scripts are only hidden
+	 * from the view: nothing is deleted, moved or closed, and their place and
+	 * order are kept, so restoring puts them back where they were.
+	 */
+	public boolean setArchived(Collection<Item> items, boolean archived) {
+		List<Item> changed = new ArrayList<>();
+		for (Item item : new LinkedHashSet<>(items)) {
+			if (item.kind() == Kind.TAB) {
+				ensureTab(item.id());
+			}
+			if (hasItem(item) && isArchived(item) != archived) {
+				changed.add(item);
+			}
+		}
+		if (changed.isEmpty()) {
+			return false;
+		}
+		checkpoint(archived ? "Archive" : "Unarchive");
+		Set<String> affected = new LinkedHashSet<>();
+		for (Item item : changed) {
+			if (item.kind() == Kind.FOLDER) {
+				folders.get(item.id()).archived = archived;
+			} else {
+				tabs.get(item.id()).archived = archived;
+			}
+			affected.add(containerOf(item));
+		}
+		fire(true, affected.toArray(String[]::new));
+		return true;
+	}
+
+	private boolean hasItem(Item item) {
+		return item.kind() == Kind.FOLDER ? folders.containsKey(item.id()) : tabs.containsKey(item.id());
+	}
+
 	/** Expansion is UI state: not undoable and fires no structural change. */
 	public void setExpanded(String id, boolean expanded) {
 		Folder f = folders.get(id);
@@ -364,7 +423,7 @@ public final class WorkspaceModel {
 				if (tabs.size() <= MAX_KNOWN_TABS) {
 					break;
 				}
-				if (ROOT.equals(t.container) && !t.pinned && t.alias == null) {
+				if (ROOT.equals(t.container) && !t.pinned && t.alias == null && !t.archived) {
 					forgetTab(key);
 				}
 			}
@@ -587,7 +646,12 @@ public final class WorkspaceModel {
 
 	/** Adds a folder while loading; parent must already exist. */
 	void loadFolder(String id, String parent, String name, String color, boolean expanded) {
+		loadFolder(id, parent, name, color, expanded, false);
+	}
+
+	void loadFolder(String id, String parent, String name, String color, boolean expanded, boolean archived) {
 		Folder f = new Folder(id, name);
+		f.archived = archived;
 		f.parent = parent;
 		f.color = color;
 		f.expanded = expanded;
@@ -597,12 +661,17 @@ public final class WorkspaceModel {
 	}
 
 	void loadTab(String key, String container, String alias, boolean pinned) {
+		loadTab(key, container, alias, pinned, false);
+	}
+
+	void loadTab(String key, String container, String alias, boolean pinned, boolean archived) {
 		if (tabs.containsKey(key)) {
 			return; // duplicate key in a damaged file: first wins
 		}
 		TabInfo t = new TabInfo();
 		t.alias = alias;
 		t.pinned = pinned;
+		t.archived = archived;
 		t.container = container;
 		tabs.put(key, t);
 		children.get(container).add(Item.tab(key));
