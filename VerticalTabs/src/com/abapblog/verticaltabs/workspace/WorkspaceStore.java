@@ -126,6 +126,9 @@ public final class WorkspaceStore {
 				if (t.archived()) {
 					e.setAttribute("archived", "true");
 				}
+				if (t.closed()) {
+					e.setAttribute("closed", "true");
+				}
 				parent.appendChild(e);
 			}
 		}
@@ -177,7 +180,8 @@ public final class WorkspaceStore {
 				if (!key.isEmpty()) {
 					String alias = e.hasAttribute("alias") ? WorkspaceModel.cleanName(e.getAttribute("alias")) : null;
 					model.loadTab(key, container, alias == null || alias.isEmpty() ? null : alias,
-							"true".equals(e.getAttribute("pinned")), "true".equals(e.getAttribute("archived")));
+							"true".equals(e.getAttribute("pinned")), "true".equals(e.getAttribute("archived")),
+							"true".equals(e.getAttribute("closed")));
 				}
 			}
 		}

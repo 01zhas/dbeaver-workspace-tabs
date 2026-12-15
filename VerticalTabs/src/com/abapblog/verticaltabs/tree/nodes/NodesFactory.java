@@ -32,6 +32,7 @@ public class NodesFactory {
 	HashMap<IProject, ProjectNode> projectNodes = new HashMap<IProject, ProjectNode>();
 	private final HashMap<String, TabNode> tabsByKey = new HashMap<>();
 	private final HashMap<String, GroupNode> folderNodes = new HashMap<>();
+	private final HashMap<String, ClosedTabNode> closedNodes = new HashMap<>();
 	private HashMap<TabNode, TabNode> splitTabNodes = new HashMap<>(); // Cloned/Parent
 	private final static IPreferenceStore store = Activator.getDefault().getPreferenceStore();
 
@@ -155,6 +156,7 @@ public class NodesFactory {
 		}
 		build(m, WorkspaceModel.ROOT, root, live);
 		folderNodes.keySet().retainAll(live);
+		closedNodes.keySet().removeIf(k -> m.tab(k) == null || !m.tab(k).closed());
 	}
 
 	private void build(WorkspaceModel m, String container, TreeNode parent, Set<String> live) {
@@ -179,9 +181,38 @@ public class NodesFactory {
 				if (t != null) {
 					t.setSortIndex(i++);
 					parent.addChild(t);
+				} else {
+					ClosedTabNode c = closedNode(m, item.id());
+					if (c != null) {
+						c.setSortIndex(i++);
+						parent.addChild(c);
+					}
 				}
 			}
 		}
+	}
+
+	/** The row of a script whose folder was closed, or null if the script is open, not closed, or its file is gone. */
+	private ClosedTabNode closedNode(WorkspaceModel m, String key) {
+		WorkspaceModel.TabInfo info = m.tab(key);
+		if (info == null || !info.closed()) {
+			closedNodes.remove(key);
+			return null;
+		}
+		ClosedTabNode c = closedNodes.get(key);
+		if (c == null || !c.getTitle().equals(info.alias() != null ? info.alias() : c.getFile().getName())) {
+			org.eclipse.core.resources.IFile file = ClosedTabNode.fileOf(key);
+			if (file == null || !file.exists()) {
+				return null;
+			}
+			c = new ClosedTabNode(key, file);
+			closedNodes.put(key, c);
+		}
+		return c;
+	}
+
+	public ClosedTabNode getClosedNode(String key) {
+		return closedNodes.get(key);
 	}
 
 	public HashMap<IEditorReference, TabNode> getTabNodes() {

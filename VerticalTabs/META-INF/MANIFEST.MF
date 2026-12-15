@@ -4,6 +4,7 @@ Bundle-Name: Workspace Tabs (fork of Vertical Tabs)
 Bundle-SymbolicName: com.abapblog.verticaltabs;singleton:=true
 Bundle-Version: 1.0.0.qualifier
 Export-Package: com.abapblog.verticaltabs,
+ com.abapblog.verticaltabs.handlers,
  com.abapblog.verticaltabs.workspace,
  com.abapblog.verticaltabs.preferences,
  com.abapblog.verticaltabs.tree,

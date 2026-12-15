@@ -89,6 +89,36 @@ public final class RenameService {
 		move(node, file, target);
 	}
 
+	/** Rename of a script row without editor: the file is moved; the row follows through the resource sync. */
+	public static void renameClosed(IFile file, String typed) {
+		String name = typed == null ? "" : typed.strip();
+		if (name.isEmpty() || name.equals(file.getName())) {
+			return;
+		}
+		String target = targetFileName(file.getName(), name);
+		String problem = problem(target);
+		if (problem == null && target.equals(file.getName())) {
+			return;
+		}
+		if (problem == null && file.getParent().findMember(target) != null) {
+			problem = "A file named \"" + target + "\" already exists in this folder.";
+		}
+		if (problem != null) {
+			MessageDialog.openError(Display.getDefault().getActiveShell(), "Rename script", problem);
+			return;
+		}
+		IPath newPath = file.getParent().getFullPath().append(target);
+		WorkspaceJob job = new WorkspaceJob("Rename script") {
+			@Override
+			public IStatus runInWorkspace(IProgressMonitor monitor) throws CoreException {
+				file.move(newPath, IResource.KEEP_HISTORY, monitor);
+				return Status.OK_STATUS;
+			}
+		};
+		job.setUser(false);
+		job.schedule();
+	}
+
 	/** Called when an editor became clean (saved): performs a rename that was waiting for it. */
 	public static void runPending(TabNode node) {
 		String target = WorkspaceService.get().takePendingRename(node.getKey());

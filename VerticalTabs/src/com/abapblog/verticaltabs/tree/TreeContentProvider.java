@@ -149,7 +149,7 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 
 	/** Tabs (recursively) shown under a folder: what the folder's counter displays. */
 	public static int countTabs(GroupNode g) {
-		return WorkspaceService.get().model().countTabs(g.getFolderId(), k -> nodesFactory.getTabNodeByKey(k) != null);
+		return WorkspaceService.get().model().countTabs(g.getFolderId(), k -> nodesFactory.getTabNodeByKey(k) != null || nodesFactory.getClosedNode(k) != null);
 	}
 
 	private static ITreeNode containerNode(String containerId) {

@@ -3,7 +3,7 @@
 # and the integration-test bundle with DBeaver's own p2 director, then runs the suite phases in a real workbench on Xvfb.
 set -euo pipefail
 APP=/home/qa/dbeaver DATA=/home/qa/.local/share/DBeaverData WS=$DATA/workspace6 OUT=/out
-PHASES=${PHASES:-"main restart corrupt bench"}
+PHASES=${PHASES:-"main restart closefolder closerestart corrupt bench"}
 STATE=$WS/.metadata/.plugins/com.abapblog.verticaltabs
 mkdir -p "$OUT"
 log() { printf '==> %s\n' "$*" | tee -a "$OUT/inside.log"; }

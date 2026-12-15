@@ -1,5 +1,5 @@
 package com.abapblog.verticaltabs.tree.nodes;
 
 public enum NodeType {
-	TAB, GROUP, GROOT, PROJECT
+	TAB, GROUP, GROOT, PROJECT, CLOSED_TAB
 }

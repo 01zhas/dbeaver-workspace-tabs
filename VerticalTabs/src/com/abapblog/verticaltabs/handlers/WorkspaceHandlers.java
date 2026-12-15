@@ -13,6 +13,7 @@ import org.eclipse.swt.graphics.RGB;
 
 import com.abapblog.verticaltabs.tree.CellEditingSupport;
 import com.abapblog.verticaltabs.tree.TreeContentProvider;
+import com.abapblog.verticaltabs.tree.nodes.ClosedTabNode;
 import com.abapblog.verticaltabs.tree.nodes.GroupNode;
 import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.views.VTView;
@@ -196,68 +197,74 @@ public final class WorkspaceHandlers {
 		return items;
 	}
 
-	/** Scripts of a folder and its subfolders. */
-	private static void collectTabs(com.abapblog.verticaltabs.tree.nodes.ITreeNode node, List<TabNode> into) {
+	/** Rows (open and closed scripts) of a folder and its subfolders. */
+	private static void collect(com.abapblog.verticaltabs.tree.nodes.ITreeNode node,
+			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> into) {
 		for (com.abapblog.verticaltabs.tree.nodes.ITreeNode c : node.getChildren()) {
-			if (c instanceof TabNode t) {
-				into.add(t);
+			if (c instanceof TabNode || c instanceof ClosedTabNode) {
+				into.add(c);
 			} else {
-				collectTabs(c, into);
+				collect(c, into);
 			}
 		}
 	}
 
-	private static List<TabNode> selectedFolderTabs() {
-		List<TabNode> tabs = new ArrayList<>();
+	private static List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> selectedFolderRows() {
+		List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows = new ArrayList<>();
 		for (Object o : selection()) {
 			if (o instanceof GroupNode g) {
-				collectTabs(g, tabs);
+				collect(g, rows);
 			}
 		}
-		return tabs;
+		return rows;
 	}
 
-	/** Keys of scripts this command pinned itself, so "Open folder scripts" can unpin exactly those again. */
-	private static final java.util.Set<String> PINNED_BY_CLOSE = new java.util.HashSet<>();
-
 	/**
-	 * Closes the editors of the selected folders but keeps their scripts in the panel (as pinned rows), so the
-	 * editor strip is free while the files stay listed, renamable and deletable.
+	 * Closes the editors of the selected folders but keeps their scripts in the panel as rows without editor
+	 * (saved with the workspace, so they are still there after a restart). Only workspace files are closed;
+	 * consoles and other editors stay open. Unsaved scripts ask before closing; if the user cancels they stay open.
 	 */
 	public static class CloseFolderEditors extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
 			List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
-			for (TabNode t : selectedFolderTabs()) {
-				if (t.isClosed()) {
-					continue;
+			List<String> keys = new ArrayList<>();
+			for (var row : selectedFolderRows()) {
+				if (row instanceof TabNode t && !t.isPinned() && ClosedTabNode.fileOf(t.getKey()) != null
+						&& !t.isClosed()) {
+					model().setClosed(t.getKey(), true);
+					keys.add(t.getKey());
+					refs.add(t.getEditorReference());
 				}
-				if (!t.isPinned()) {
-					t.pin();
-					PINNED_BY_CLOSE.add(t.getKey());
-				}
-				refs.add(t.getEditorReference());
 			}
 			if (!refs.isEmpty()) {
 				CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
+				for (String k : keys) { // a cancelled close leaves the editor open: it is not a closed row
+					if (TreeContentProvider.getNodesFactory().getTabNodeByKey(k) != null) {
+						model().setClosed(k, false);
+					}
+				}
 			}
+			TreeContentProvider.getNodesFactory().syncStructure();
 			TreeContentProvider.refreshTree();
 			return null;
 		}
 	}
 
-	/** Reopens the closed scripts of the selected folders. */
+	/** Opens the closed scripts of the selected folders. */
 	public static class OpenFolderEditors extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
-			for (TabNode t : selectedFolderTabs()) {
-				if (t.isClosed()) {
-					t.open();
-				}
-				if (PINNED_BY_CLOSE.remove(t.getKey())) {
-					t.unpin();
+			List<ClosedTabNode> closed = new ArrayList<>();
+			for (var row : selectedFolderRows()) {
+				if (row instanceof ClosedTabNode c) {
+					closed.add(c);
 				}
 			}
+			for (int i = 0; i < closed.size(); i++) {
+				closed.get(i).open(i == closed.size() - 1); // only the last one takes the focus
+			}
+			TreeContentProvider.getNodesFactory().syncStructure();
 			TreeContentProvider.refreshTree();
 			return null;
 		}
