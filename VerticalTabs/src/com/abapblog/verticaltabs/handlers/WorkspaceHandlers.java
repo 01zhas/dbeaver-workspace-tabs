@@ -196,6 +196,73 @@ public final class WorkspaceHandlers {
 		return items;
 	}
 
+	/** Scripts of a folder and its subfolders. */
+	private static void collectTabs(com.abapblog.verticaltabs.tree.nodes.ITreeNode node, List<TabNode> into) {
+		for (com.abapblog.verticaltabs.tree.nodes.ITreeNode c : node.getChildren()) {
+			if (c instanceof TabNode t) {
+				into.add(t);
+			} else {
+				collectTabs(c, into);
+			}
+		}
+	}
+
+	private static List<TabNode> selectedFolderTabs() {
+		List<TabNode> tabs = new ArrayList<>();
+		for (Object o : selection()) {
+			if (o instanceof GroupNode g) {
+				collectTabs(g, tabs);
+			}
+		}
+		return tabs;
+	}
+
+	/** Keys of scripts this command pinned itself, so "Open folder scripts" can unpin exactly those again. */
+	private static final java.util.Set<String> PINNED_BY_CLOSE = new java.util.HashSet<>();
+
+	/**
+	 * Closes the editors of the selected folders but keeps their scripts in the panel (as pinned rows), so the
+	 * editor strip is free while the files stay listed, renamable and deletable.
+	 */
+	public static class CloseFolderEditors extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
+			for (TabNode t : selectedFolderTabs()) {
+				if (t.isClosed()) {
+					continue;
+				}
+				if (!t.isPinned()) {
+					t.pin();
+					PINNED_BY_CLOSE.add(t.getKey());
+				}
+				refs.add(t.getEditorReference());
+			}
+			if (!refs.isEmpty()) {
+				CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
+			}
+			TreeContentProvider.refreshTree();
+			return null;
+		}
+	}
+
+	/** Reopens the closed scripts of the selected folders. */
+	public static class OpenFolderEditors extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			for (TabNode t : selectedFolderTabs()) {
+				if (t.isClosed()) {
+					t.open();
+				}
+				if (PINNED_BY_CLOSE.remove(t.getKey())) {
+					t.unpin();
+				}
+			}
+			TreeContentProvider.refreshTree();
+			return null;
+		}
+	}
+
 	/** Hides the selected folders and scripts from the view. Nothing is deleted or closed. */
 	public static class Archive extends AbstractHandler {
 		@Override

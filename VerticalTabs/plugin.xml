@@ -251,6 +251,34 @@
             </visibleWhen>
          </command>
          <command
+               commandId="com.abapblog.verticaltabs.commands.closeFolderEditors"
+               label="Close folder editors (keep in panel)"
+               style="push"
+               tooltip="Close the open editors of the folder. The scripts stay listed here; nothing is deleted">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.openFolderEditors"
+               label="Open folder editors"
+               style="push"
+               tooltip="Reopen the closed scripts of the folder">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <command
                commandId="com.abapblog.verticaltabs.commands.archive"
                label="Archive (hide, can be restored)"
                style="push"
@@ -564,6 +592,18 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScriptWithConnection"
             id="com.abapblog.verticaltabs.commands.newScriptWithConnection"
             name="New script with connection...">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$CloseFolderEditors"
+            id="com.abapblog.verticaltabs.commands.closeFolderEditors"
+            name="Close folder editors">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$OpenFolderEditors"
+            id="com.abapblog.verticaltabs.commands.openFolderEditors"
+            name="Open folder editors">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"
