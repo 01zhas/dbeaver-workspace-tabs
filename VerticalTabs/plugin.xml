@@ -564,6 +564,9 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$NewScriptWithConnection"
             id="com.abapblog.verticaltabs.commands.newScriptWithConnection"
             name="New script with connection...">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$Archive"
             id="com.abapblog.verticaltabs.commands.archive"
             name="Archive">
