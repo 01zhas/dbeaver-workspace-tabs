@@ -30,6 +30,7 @@ import com.abapblog.verticaltabs.Activator;
 import com.abapblog.verticaltabs.handlers.GroupByProject;
 import com.abapblog.verticaltabs.preferences.PreferenceConstants;
 import com.abapblog.verticaltabs.tree.filters.LinkedWithProjectFilter;
+import com.abapblog.verticaltabs.tree.nodes.ClosedTabNode;
 import com.abapblog.verticaltabs.tree.nodes.GroupNode;
 import com.abapblog.verticaltabs.tree.nodes.ITreeNode;
 import com.abapblog.verticaltabs.tree.nodes.NodesFactory;
@@ -247,6 +248,10 @@ public class TreeContentProvider implements ITreeContentProvider, IPartListener2
 				nodesFactory.removeTabNode(er);
 				if (fileGone) {
 					WorkspaceService.get().model().forgetTab(tn.getKey());
+				} else if (file != null && !PlatformUI.getWorkbench().isClosing()
+						&& ClosedTabNode.fileOf(tn.getKey()) != null) {
+					// any close leaves the script in the panel as a row without editor
+					WorkspaceService.get().model().setClosed(tn.getKey(), true);
 				}
 				if (tn.getClonedFrom() != null) {
 					TabNode cn = nodesFactory.getTabNodes().get(tn.getClonedFrom());
