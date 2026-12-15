@@ -83,6 +83,9 @@ public class TreeDragAndDrop implements DragSourceListener, DropTargetListener {
 		if (o instanceof TabNode t) {
 			return Item.tab(t.getKey());
 		}
+		if (o instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode c) {
+			return Item.tab(c.getKey());
+		}
 		if (o instanceof GroupNode g) {
 			return Item.folder(g.getFolderId());
 		}

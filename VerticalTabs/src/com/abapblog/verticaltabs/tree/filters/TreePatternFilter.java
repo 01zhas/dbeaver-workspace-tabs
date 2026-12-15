@@ -42,6 +42,18 @@ public class TreePatternFilter extends PatternFilter {
 			}
 			return !ws.isSearching() || ws.matchFor(leaf.getKey()) != null;
 		}
+		if (element instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode c) {
+			if (preferenceStore.getBoolean(PreferenceConstants.SHOW_ONLY_DIRTY_EDITORS)) {
+				return false;
+			}
+			String name = SearchIndex.lower(c.getTitle());
+			for (String t : SearchIndex.terms(ws.query())) {
+				if (!name.contains(t)) {
+					return false;
+				}
+			}
+			return true;
+		}
 		if (element instanceof GroupNode g) { // an empty folder is shown if its own name matches
 			if (preferenceStore.getBoolean(PreferenceConstants.SHOW_ONLY_DIRTY_EDITORS)) {
 				return false;

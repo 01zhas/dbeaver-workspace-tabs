@@ -47,6 +47,8 @@ public class CellEditingSupport extends EditingSupport {
 		String text = value == null ? "" : value.toString();
 		if (element instanceof TabNode tab) {
 			RenameService.rename(tab, text);
+		} else if (element instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode closed) {
+			RenameService.renameClosed(closed.getFile(), text);
 		} else if (element instanceof GroupNode group) {
 			WorkspaceService.get().model().renameFolder(group.getFolderId(), text);
 		}
@@ -56,7 +58,8 @@ public class CellEditingSupport extends EditingSupport {
 
 	/** Starts inline editing of a script or folder name. */
 	public static void setSelectedNodeNameEditable(ITreeNode node) {
-		if (node == null || !(node instanceof TabNode || node instanceof GroupNode)) {
+		if (node == null || !(node instanceof TabNode || node instanceof GroupNode
+				|| node instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode)) {
 			return;
 		}
 		nodeSelectedForEditing = node;

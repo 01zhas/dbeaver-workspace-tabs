@@ -51,6 +51,25 @@ class WorkspaceStoreTest {
 	}
 
 	@Test
+	void closedRowsSurviveRestartAndAreNotPrunedOrUndone() throws Exception {
+		WorkspaceModel m = sample();
+		String key = "file:/proj/Scripts/a.sql";
+		m.setClosed(key, true);
+		WorkspaceStore.write(dir, WorkspaceStore.snapshot(m));
+		WorkspaceModel r = new WorkspaceModel();
+		assertEquals(LoadResult.LOADED, WorkspaceStore.load(dir, r));
+		assertTrue(r.tab(key).closed());
+		assertFalse(r.tab("file:/proj/Scripts/b.sql").closed());
+		// undo history must not reopen or close rows
+		r.setAlias(key, "x");
+		r.setClosed(key, false);
+		r.setClosed("file:/proj/Scripts/b.sql", true);
+		assertTrue(r.undo());
+		assertFalse(r.tab(key).closed());
+		assertTrue(r.tab("file:/proj/Scripts/b.sql").closed());
+	}
+
+	@Test
 	void storedFileContainsNoSqlOnlyMetadata() throws Exception {
 		WorkspaceStore.write(dir, WorkspaceStore.snapshot(sample()));
 		String xml = Files.readString(dir.resolve(WorkspaceStore.FILE));

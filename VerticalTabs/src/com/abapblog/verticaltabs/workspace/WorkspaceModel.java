@@ -91,6 +91,8 @@ public final class WorkspaceModel {
 		String alias;
 		boolean pinned;
 		boolean archived;
+		/** The editor was closed on purpose (a folder was closed); the script stays listed as a row without editor. */
+		boolean closed;
 		String container = ROOT;
 
 		public String alias() {
@@ -103,6 +105,10 @@ public final class WorkspaceModel {
 
 		public boolean archived() {
 			return archived;
+		}
+
+		public boolean closed() {
+			return closed;
 		}
 
 		public String container() {
@@ -423,7 +429,7 @@ public final class WorkspaceModel {
 				if (tabs.size() <= MAX_KNOWN_TABS) {
 					break;
 				}
-				if (ROOT.equals(t.container) && !t.pinned && t.alias == null && !t.archived) {
+				if (ROOT.equals(t.container) && !t.pinned && t.alias == null && !t.archived && !t.closed) {
 					forgetTab(key);
 				}
 			}
@@ -453,6 +459,15 @@ public final class WorkspaceModel {
 		checkpoint("Rename script");
 		t.alias = clean;
 		fire(false, t.container);
+	}
+
+	/** UI state like expansion: not undoable. */
+	public void setClosed(String key, boolean closed) {
+		TabInfo t = tabs.get(key);
+		if (t != null && t.closed != closed) {
+			t.closed = closed;
+			fire(true, t.container);
+		}
 	}
 
 	public void setPinned(String key, boolean pinned) {
@@ -627,8 +642,15 @@ public final class WorkspaceModel {
 	private void restoreFrom(byte[] snapshot) {
 		boolean was = recording;
 		recording = false;
+		Set<String> closedNow = new HashSet<>(); // closed rows follow the editors, not the undo history
+		tabs.forEach((k, t) -> {
+			if (t.closed) {
+				closedNow.add(k);
+			}
+		});
 		try {
 			WorkspaceStore.fromBytes(snapshot, this);
+			tabs.forEach((k, t) -> t.closed = closedNow.contains(k));
 		} finally {
 			recording = was;
 		}
@@ -665,6 +687,10 @@ public final class WorkspaceModel {
 	}
 
 	void loadTab(String key, String container, String alias, boolean pinned, boolean archived) {
+		loadTab(key, container, alias, pinned, archived, false);
+	}
+
+	void loadTab(String key, String container, String alias, boolean pinned, boolean archived, boolean closed) {
 		if (tabs.containsKey(key)) {
 			return; // duplicate key in a damaged file: first wins
 		}
@@ -672,6 +698,7 @@ public final class WorkspaceModel {
 		t.alias = alias;
 		t.pinned = pinned;
 		t.archived = archived;
+		t.closed = closed;
 		t.container = container;
 		tabs.put(key, t);
 		children.get(container).add(Item.tab(key));

@@ -52,6 +52,10 @@ public class CloseSelectedTabNodes implements IHandler {
 			if (selectedNode instanceof GroupNode g) {
 				foldersToDelete.add(g.getFolderId());
 			}
+			if (selectedNode instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode c) {
+				// a row without editor: remove it from the panel; the file itself is not touched
+				WorkspaceService.get().model().forgetTab(c.getKey());
+			}
 			if (selectedNode instanceof ProjectNode) {
 				addScripts((ITreeNode) selectedNode, editorReferencesToClose);
 			}

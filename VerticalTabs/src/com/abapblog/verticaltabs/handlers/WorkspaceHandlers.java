@@ -13,6 +13,7 @@ import org.eclipse.swt.graphics.RGB;
 
 import com.abapblog.verticaltabs.tree.CellEditingSupport;
 import com.abapblog.verticaltabs.tree.TreeContentProvider;
+import com.abapblog.verticaltabs.tree.nodes.ClosedTabNode;
 import com.abapblog.verticaltabs.tree.nodes.GroupNode;
 import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.views.VTView;
@@ -194,6 +195,79 @@ public final class WorkspaceHandlers {
 			}
 		}
 		return items;
+	}
+
+	/** Rows (open and closed scripts) of a folder and its subfolders. */
+	private static void collect(com.abapblog.verticaltabs.tree.nodes.ITreeNode node,
+			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> into) {
+		for (com.abapblog.verticaltabs.tree.nodes.ITreeNode c : node.getChildren()) {
+			if (c instanceof TabNode || c instanceof ClosedTabNode) {
+				into.add(c);
+			} else {
+				collect(c, into);
+			}
+		}
+	}
+
+	private static List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> selectedFolderRows() {
+		List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows = new ArrayList<>();
+		for (Object o : selection()) {
+			if (o instanceof GroupNode g) {
+				collect(g, rows);
+			}
+		}
+		return rows;
+	}
+
+	/**
+	 * Closes the editors of the selected folders but keeps their scripts in the panel as rows without editor
+	 * (saved with the workspace, so they are still there after a restart). Only workspace files are closed;
+	 * consoles and other editors stay open. Unsaved scripts ask before closing; if the user cancels they stay open.
+	 */
+	public static class CloseFolderEditors extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
+			List<String> keys = new ArrayList<>();
+			for (var row : selectedFolderRows()) {
+				if (row instanceof TabNode t && !t.isPinned() && ClosedTabNode.fileOf(t.getKey()) != null
+						&& !t.isClosed()) {
+					model().setClosed(t.getKey(), true);
+					keys.add(t.getKey());
+					refs.add(t.getEditorReference());
+				}
+			}
+			if (!refs.isEmpty()) {
+				CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
+				for (String k : keys) { // a cancelled close leaves the editor open: it is not a closed row
+					if (TreeContentProvider.getNodesFactory().getTabNodeByKey(k) != null) {
+						model().setClosed(k, false);
+					}
+				}
+			}
+			TreeContentProvider.getNodesFactory().syncStructure();
+			TreeContentProvider.refreshTree();
+			return null;
+		}
+	}
+
+	/** Opens the closed scripts of the selected folders. */
+	public static class OpenFolderEditors extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<ClosedTabNode> closed = new ArrayList<>();
+			for (var row : selectedFolderRows()) {
+				if (row instanceof ClosedTabNode c) {
+					closed.add(c);
+				}
+			}
+			for (int i = 0; i < closed.size(); i++) {
+				closed.get(i).open(i == closed.size() - 1); // only the last one takes the focus
+			}
+			TreeContentProvider.getNodesFactory().syncStructure();
+			TreeContentProvider.refreshTree();
+			return null;
+		}
 	}
 
 	/** Hides the selected folders and scripts from the view. Nothing is deleted or closed. */

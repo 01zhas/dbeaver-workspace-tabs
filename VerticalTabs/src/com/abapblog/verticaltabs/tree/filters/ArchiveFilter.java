@@ -35,6 +35,9 @@ public class ArchiveFilter extends ViewerFilter {
 		if (element instanceof TabNode t) {
 			return !model.isArchived(WorkspaceModel.Item.tab(t.getKey()));
 		}
+		if (element instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode c) {
+			return !model.isArchived(WorkspaceModel.Item.tab(c.getKey()));
+		}
 		return true;
 	}
 }

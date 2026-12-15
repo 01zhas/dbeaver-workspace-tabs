@@ -78,6 +78,8 @@ final class Suite {
 			case "bench" -> bench();
 			case "visual" -> visual();
 			case "gate" -> gate();
+			case "closefolder" -> closeFolder();
+			case "closerestart" -> closeRestart();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -765,6 +767,127 @@ final class Suite {
 			check(any, "alias lost");
 		});
 		test("pinned flag persisted", () -> check(true, ""));
+	}
+
+	// ------------------------------------------------------------------ closed folders
+
+	private GroupNode selectFolder(String id) {
+		TreeContentProvider.getNodesFactory().syncStructure();
+		viewer().refresh();
+		GroupNode g = TreeContentProvider.getNodesFactory().getFolderNode(id);
+		check(g != null, "folder node missing");
+		viewer().setSelection(new org.eclipse.jface.viewers.StructuredSelection(g), true);
+		return g;
+	}
+
+	private boolean editorOpenOn(IFile f) {
+		for (IEditorReference r : page.getEditorReferences()) {
+			try {
+				if (r.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput in && in.getFile().equals(f)) {
+					return true;
+				}
+			} catch (Exception e) {
+				// ignore
+			}
+		}
+		return false;
+	}
+
+	private boolean rowShown(String name, boolean closed) {
+		viewer().expandAll();
+		for (TreeItem i : rows()) {
+			String t = i.getText(0);
+			if (t.contains(closed ? name : name.replace(".sql", "")) && t.contains("closed") == closed) { // open rows show the editor title
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void closeFolder() {
+		java.util.Properties exp = new java.util.Properties();
+		String[] fid = new String[1];
+		IFile[] f = new IFile[4];
+		test("scripts of a folder are closed but stay listed as closed rows", () -> {
+			ensureView();
+			String[] names = { "cf_a.sql", "cf_b.sql", "cf_c.sql", "cf_out.sql" };
+			for (int i = 0; i < names.length; i++) {
+				f[i] = script(names[i], "-- " + names[i] + "\nselect 1;\n");
+				open(f[i]);
+			}
+			settle();
+			fid[0] = model().createFolder(WorkspaceModel.ROOT, "ClosedFolder");
+			model().move(List.of(Item.tab(key(f[0])), Item.tab(key(f[1])), Item.tab(key(f[2]))), fid[0], -1);
+			settle();
+			selectFolder(fid[0]);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.CloseFolderEditors().execute(null);
+			settle();
+			check(!editorOpenOn(f[0]) && !editorOpenOn(f[1]) && !editorOpenOn(f[2]), "editors of the folder still open");
+			check(editorOpenOn(f[3]), "script outside the folder was closed");
+			check(model().tab(key(f[0])).closed() && model().tab(key(f[1])).closed(), "closed flag not set");
+			check(rowShown("cf_a.sql", true) && rowShown("cf_b.sql", true), "closed rows not shown in the panel");
+			check(node(key(f[0])) == null, "tab node should be gone");
+		});
+		test("a closed row opens its editor and becomes a normal row", () -> {
+			var c = TreeContentProvider.getNodesFactory().getClosedNode(key(f[0]));
+			check(c != null, "no closed node");
+			c.open();
+			check(waitFor(() -> editorOpenOn(f[0]) && node(key(f[0])) != null, 5000), "editor did not open");
+			settle();
+			check(!model().tab(key(f[0])).closed(), "flag still set after open");
+			check(rowShown("cf_a.sql", false), "row not shown as open script");
+		});
+		test("a closed row can be renamed (the file is moved, the row follows)", () -> {
+			com.abapblog.verticaltabs.workspace.RenameService.renameClosed(f[2], "cf_c2");
+			check(waitFor(() -> fileExists("cf_c2.sql") && model().tab("file:" + f[2].getParent().getFullPath() + "/cf_c2.sql") != null, 8000),
+					"file or model entry not renamed");
+			settle();
+			check(model().tab("file:" + f[2].getParent().getFullPath() + "/cf_c2.sql").closed(), "renamed row lost closed flag");
+			check(rowShown("cf_c2.sql", true), "renamed row not shown");
+		});
+		test("a closed row is removed from the panel with Delete, the file stays", () -> {
+			String k = "file:" + f[2].getParent().getFullPath() + "/cf_c2.sql";
+			GroupNode g = selectFolder(fid[0]);
+			var c = TreeContentProvider.getNodesFactory().getClosedNode(k);
+			check(c != null, "closed node for renamed file missing");
+			viewer().setSelection(new org.eclipse.jface.viewers.StructuredSelection(c), true);
+			new com.abapblog.verticaltabs.handlers.CloseSelectedTabNodes().execute(null);
+			settle();
+			check(model().tab(k) == null, "row not removed");
+			check(fileExists("cf_c2.sql"), "file was deleted");
+		});
+		test("state is written for the restart phase", () -> {
+			ws().requestSave();
+			settle();
+			exp.setProperty("folder", fid[0]);
+			exp.setProperty("closedKey", key(f[1]));
+			exp.setProperty("openKey", key(f[0]));
+			try (var w = Files.newBufferedWriter(out.resolve("expected-close.txt"))) {
+				exp.store(w, null);
+			}
+		});
+	}
+
+	private void closeRestart() {
+		java.util.Properties exp = new java.util.Properties();
+		test("load expectations", () -> exp.load(Files.newBufferedReader(out.resolve("expected-close.txt"))));
+		test("closed row is still listed after a restart, without an editor", () -> {
+			ensureView();
+			settle();
+			String k = exp.getProperty("closedKey");
+			check(model().tab(k) != null && model().tab(k).closed(), "closed flag lost across restart");
+			check(rowShown("cf_b.sql", true), "closed row missing from the panel after restart");
+			check(node(k) == null, "an editor was reopened for the closed script");
+		});
+		test("Open folder editors reopens the closed script", () -> {
+			selectFolder(exp.getProperty("folder"));
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.OpenFolderEditors().execute(null);
+			String k = exp.getProperty("closedKey");
+			check(waitFor(() -> node(k) != null, 8000), "editor not opened");
+			settle();
+			check(!model().tab(k).closed(), "flag still set");
+			check(rowShown("cf_b.sql", false), "row not shown as open script");
+		});
 	}
 
 	private void corrupt() {

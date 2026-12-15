@@ -130,9 +130,14 @@ public class TreeNameCellLabelProvider extends StyledCellLabelProvider {
 	private void addArchived(ITreeNode node, StyledString out) {
 		WorkspaceModel model = WorkspaceService.get().model();
 		boolean archived = node instanceof GroupNode g && model.isArchived(WorkspaceModel.Item.folder(g.getFolderId()))
-				|| node instanceof TabNode t && model.isArchived(WorkspaceModel.Item.tab(t.getKey()));
+				|| node instanceof TabNode t && model.isArchived(WorkspaceModel.Item.tab(t.getKey()))
+				|| node instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode c
+						&& model.isArchived(WorkspaceModel.Item.tab(c.getKey()));
 		if (archived) {
 			out.append("  archived", StyledString.QUALIFIER_STYLER);
+		}
+		if (node instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode) {
+			out.append("  closed", StyledString.QUALIFIER_STYLER);
 		}
 	}
 
