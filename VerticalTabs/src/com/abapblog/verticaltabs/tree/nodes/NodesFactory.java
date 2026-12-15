@@ -156,7 +156,7 @@ public class NodesFactory {
 		}
 		build(m, WorkspaceModel.ROOT, root, live);
 		folderNodes.keySet().retainAll(live);
-		closedNodes.keySet().removeIf(k -> m.tab(k) == null || !m.tab(k).closed());
+		closedNodes.keySet().removeIf(k -> m.tab(k) == null || !(m.tab(k).closed() || !WorkspaceModel.ROOT.equals(m.tab(k).container())));
 	}
 
 	private void build(WorkspaceModel m, String container, TreeNode parent, Set<String> live) {
@@ -195,7 +195,9 @@ public class NodesFactory {
 	/** The row of a script whose folder was closed, or null if the script is open, not closed, or its file is gone. */
 	private ClosedTabNode closedNode(WorkspaceModel m, String key) {
 		WorkspaceModel.TabInfo info = m.tab(key);
-		if (info == null || !info.closed()) {
+		// A script without editor is a row when it was closed, or when it sits in a folder: that also brings back the
+		// folders of versions that dropped the row when the editor was closed.
+		if (info == null || !(info.closed() || !WorkspaceModel.ROOT.equals(info.container()))) {
 			closedNodes.remove(key);
 			return null;
 		}

@@ -74,8 +74,9 @@ public final class WorkspaceHandlers {
 		if (first instanceof GroupNode g) {
 			return g.getFolderId();
 		}
-		if (first instanceof TabNode t && model().tab(t.getKey()) != null) {
-			String c = model().tab(t.getKey()).container();
+		String key = first instanceof TabNode t ? t.getKey() : first instanceof ClosedTabNode ct ? ct.getKey() : null;
+		if (key != null && model().tab(key) != null) {
+			String c = model().tab(key).container();
 			if (c != null) {
 				return c;
 			}
@@ -113,6 +114,8 @@ public final class WorkspaceHandlers {
 			for (Object o : selection()) {
 				if (o instanceof TabNode t) {
 					items.add(Item.tab(t.getKey()));
+				} else if (o instanceof ClosedTabNode c) {
+					items.add(Item.tab(c.getKey()));
 				}
 			}
 			createAndEdit(WorkspaceModel.ROOT, "New folder", items);
@@ -139,6 +142,8 @@ public final class WorkspaceHandlers {
 			for (Object o : selection()) {
 				if (o instanceof TabNode t) {
 					items.add(Item.tab(t.getKey()));
+				} else if (o instanceof ClosedTabNode c) {
+					items.add(Item.tab(c.getKey()));
 				} else if (o instanceof GroupNode g) {
 					items.add(Item.folder(g.getFolderId()));
 				}
@@ -190,6 +195,8 @@ public final class WorkspaceHandlers {
 		for (Object o : selection()) {
 			if (o instanceof TabNode t) {
 				items.add(Item.tab(t.getKey()));
+			} else if (o instanceof ClosedTabNode c) {
+				items.add(Item.tab(c.getKey()));
 			} else if (o instanceof GroupNode g) {
 				items.add(Item.folder(g.getFolderId()));
 			}

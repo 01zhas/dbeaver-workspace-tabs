@@ -80,6 +80,7 @@ final class Suite {
 			case "gate" -> gate();
 			case "closefolder" -> closeFolder();
 			case "closerestart" -> closeRestart();
+			case "legacy" -> legacy();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -856,6 +857,56 @@ final class Suite {
 			check(model().tab(k) == null, "row not removed");
 			check(fileExists("cf_c2.sql"), "file was deleted");
 		});
+		test("a plain close (X, Ctrl+W) of a script in a folder leaves a closed row; archive hides it", () -> {
+			selectFolder(fid[0]);
+			IFile x = script("cf_x.sql", "-- x\nselect 1;\n");
+			open(x);
+			settle();
+			model().move(List.of(Item.tab(key(x))), fid[0], -1);
+			settle();
+			for (IEditorReference r : page.getEditorReferences()) {
+				if (r.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput in && in.getFile().equals(x)) {
+					page.closeEditors(new IEditorReference[] { r }, false);
+				}
+			}
+			settle();
+			check(!editorOpenOn(x), "editor still open");
+			check(rowShown("cf_x.sql", true), "closed script vanished from the panel");
+			var c = TreeContentProvider.getNodesFactory().getClosedNode(key(x));
+			viewer().setSelection(new org.eclipse.jface.viewers.StructuredSelection(c), true);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.Archive().execute(null);
+			settle();
+			check(model().isArchived(Item.tab(key(x))), "not archived");
+			check(!rowShown("cf_x.sql", true), "archived closed row still shown");
+			model().setArchived(List.of(Item.tab(key(x))), false); // the archived row is hidden, so it cannot be selected
+			settle();
+			check(rowShown("cf_x.sql", true), "unarchived row missing");
+		});
+		test("a script of a folder without editor and without flag (older state) is listed as a row", () -> {
+			IFile y = script("cf_y.sql", "-- y\nselect 1;\n");
+			model().ensureTab(key(y));
+			model().move(List.of(Item.tab(key(y))), fid[0], -1);
+			settle();
+			check(rowShown("cf_y.sql", true), "legacy folder script not shown");
+		});
+		test("context menu is grouped into submenus", () -> {
+			selectFolder(fid[0]);
+			org.eclipse.swt.widgets.Menu m = tree().getMenu();
+			check(m != null, "no context menu");
+			m.notifyListeners(SWT.Show, new Event());
+			settle();
+			List<String> top = new ArrayList<>();
+			for (org.eclipse.swt.widgets.MenuItem mi : m.getItems()) {
+				if (mi.getStyle() != SWT.SEPARATOR) {
+					top.add(mi.getText() + (mi.getMenu() != null ? " >" : ""));
+				}
+			}
+			log("info menu: " + top);
+			for (String sub : new String[] { "Folder >", "Folder editors >", "Pins >" }) {
+				check(top.stream().anyMatch(t -> t.startsWith(sub.replace(" >", "")) && t.endsWith(">")), "submenu missing: " + sub + " in " + top);
+			}
+			check(top.size() <= 10, "too many top-level entries: " + top);
+		});
 		test("state is written for the restart phase", () -> {
 			ws().requestSave();
 			settle();
@@ -887,6 +938,25 @@ final class Suite {
 			settle();
 			check(!model().tab(k).closed(), "flag still set");
 			check(rowShown("cf_b.sql", false), "row not shown as open script");
+		});
+	}
+
+	/** Run after an update over the state of an older version: its folders and scripts are all still in the panel. */
+	private void legacy() {
+		test("folders and scripts of the older version's state are listed after the update", () -> {
+			ensureView();
+			settle();
+			viewer().expandAll();
+			settle();
+			check(model().folders().size() >= 2, "folders lost");
+			for (String n : new String[] { "it_a_renamed", "it_b_inline", "it_c" }) {
+				boolean found = false;
+				for (TreeItem i : rows()) {
+					found |= i.getText(0).contains(n);
+				}
+				check(found, "script missing from the panel: " + n);
+			}
+			log("info rows: " + rows().stream().map(i -> i.getText(0)).toList());
 		});
 	}
 

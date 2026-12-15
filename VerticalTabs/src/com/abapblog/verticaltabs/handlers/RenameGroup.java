@@ -31,7 +31,8 @@ public class RenameGroup implements IHandler {
 		IStructuredSelection selection;
 		selection = (IStructuredSelection) VTView.getTreeViewer().getSelection();
 		for (Object selectedNode : selection) {
-			if (selectedNode instanceof GroupNode || selectedNode instanceof TabNode) {
+			if (selectedNode instanceof GroupNode || selectedNode instanceof TabNode
+					|| selectedNode instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode) {
 				CellEditingSupport.setSelectedNodeNameEditable((ITreeNode) selectedNode);
 			}
 		}
