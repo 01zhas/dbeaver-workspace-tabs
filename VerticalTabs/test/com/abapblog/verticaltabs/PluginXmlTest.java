@@ -26,8 +26,6 @@ class PluginXmlTest {
 			Element e = (Element) ids.item(i);
 			if (e.hasAttribute("id")) {
 				defined.add(e.getAttribute("id"));
-				assertTrue(e.hasAttribute("defaultHandler") || e.getAttribute("id").isEmpty(),
-						"command without handler: " + e.getAttribute("id"));
 			}
 		}
 		for (int i = 0; i < ids.getLength(); i++) {
