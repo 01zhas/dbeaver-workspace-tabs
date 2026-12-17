@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Fixed:** a click on the SQL preview header (shown over the rows when there is no room beside the list) now closes the preview instead of being swallowed (#22).
 - **Added:** "Report issue…" in the view menu (replaces "Feedback, Bugs & Enhancements"). It shows a short editable report (plug-in, its version, DBeaver version, platform) and copies it to the clipboard. Nothing else is collected or sent.
 - **Added:** "New script" in the Workspace Tabs toolbar, on a folder's right-click menu and on Ctrl+N in the view. It creates a SQL script in the selected folder (or at the top level) without asking: with the connection most scripts of that folder use, else the connection of the active editor, else DBeaver's connection dialog. The toolbar arrow lists the folder's connections, most used first, with "Other connection..."; "New script with connection..." in the right-click menu always asks. Uses DBeaver's own dialog and script creation, so templates and the script folder follow DBeaver's settings.
 - **Added:** a 4 px accent bar on the selected script row, in the connection color or, without one, a darker shade of the theme's selection color. Preference `accent` of `com.abapblog.verticaltabs` (default on) switches it off.
