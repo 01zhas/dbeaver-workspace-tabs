@@ -287,6 +287,7 @@ public final class SqlPreview {
 			}
 		});
 		body.addListener(SWT.MouseDown, e -> close());
+		header.addListener(SWT.MouseDown, e -> close());
 		st.addListener(SWT.MouseDown, e -> close());
 		popup.pack();
 		position(item);
