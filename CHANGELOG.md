@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Added:** "Activate folder (work only on it)" in a folder's "Folder editors" menu. The folder works like a project: its closed scripts are opened and the editors of every other folder are closed. All scripts stay in the panel as closed rows, so switching back is one click. Scripts at the top level and pinned scripts stay as they are. Unsaved scripts ask before closing; if you cancel, that script stays open, so no text is lost.
+- **Added:** "Delete script file..." on a script row (open or closed). After a confirmation (default Cancel) the editor is closed and the file is deleted from disk; the row disappears. Unsaved text asks first. "Remove from panel" still keeps the file.
 - **Fixed:** a click on the SQL preview header (shown over the rows when there is no room beside the list) now closes the preview instead of being swallowed (#22).
 - **Added:** "Report issue…" in the view menu (replaces "Feedback, Bugs & Enhancements"). It shows a short editable report (plug-in, its version, DBeaver version, platform) and copies it to the clipboard. Nothing else is collected or sent.
 - **Added:** "New script" in the Workspace Tabs toolbar, on a folder's right-click menu and on Ctrl+N in the view. It creates a SQL script in the selected folder (or at the top level) without asking: with the connection most scripts of that folder use, else the connection of the active editor, else DBeaver's connection dialog. The toolbar arrow lists the folder's connections, most used first, with "Other connection..."; "New script with connection..." in the right-click menu always asks. Uses DBeaver's own dialog and script creation, so templates and the script folder follow DBeaver's settings.

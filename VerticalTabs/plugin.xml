@@ -243,6 +243,23 @@
                </with>
             </visibleWhen>
          </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.deleteScripts"
+               label="Delete script file..."
+               style="push"
+               tooltip="Delete the script file from disk after confirmation">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <or>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.ClosedTabNode"/>
+                     </or>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
          <separator name="folderSeparator" visible="true"/>
          <menu id="com.abapblog.verticaltabs.menu.folder" label="Folder">
             <command
@@ -326,6 +343,20 @@
             </command>
          </menu>
          <menu id="com.abapblog.verticaltabs.menu.editors" label="Folder editors">
+            <command
+                  commandId="com.abapblog.verticaltabs.commands.activateFolder"
+                  label="Activate folder (work only on it)"
+                  style="push"
+                  tooltip="Open this folder's scripts and close the editors of all other folders. Scripts stay in the panel; unsaved text asks first">
+               <visibleWhen>
+                  <with variable="activeMenuSelection">
+                     <count value="1"/>
+                     <iterate ifEmpty="false" operator="and">
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                     </iterate>
+                  </with>
+               </visibleWhen>
+            </command>
             <command
                   commandId="com.abapblog.verticaltabs.commands.closeFolderEditors"
                   label="Close editors (keep in panel)"
@@ -639,6 +670,18 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$CloseFolderEditors"
             id="com.abapblog.verticaltabs.commands.closeFolderEditors"
             name="Close folder editors">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$ActivateFolder"
+            id="com.abapblog.verticaltabs.commands.activateFolder"
+            name="Activate folder (work only on it)">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$DeleteScripts"
+            id="com.abapblog.verticaltabs.commands.deleteScripts"
+            name="Delete script file...">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"

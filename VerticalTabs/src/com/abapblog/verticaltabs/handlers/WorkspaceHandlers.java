@@ -234,26 +234,69 @@ public final class WorkspaceHandlers {
 	public static class CloseFolderEditors extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
-			List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
-			List<String> keys = new ArrayList<>();
-			for (var row : selectedFolderRows()) {
-				if (row instanceof TabNode t && !t.isPinned() && ClosedTabNode.fileOf(t.getKey()) != null
-						&& !t.isClosed()) {
-					model().setClosed(t.getKey(), true);
-					keys.add(t.getKey());
-					refs.add(t.getEditorReference());
+			closeRows(selectedFolderRows());
+			return null;
+		}
+	}
+
+	/** Closes the editors of open, unpinned workspace scripts; they stay in the panel as closed rows. */
+	static void closeRows(List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows) {
+		List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
+		List<String> keys = new ArrayList<>();
+		for (var row : rows) {
+			if (row instanceof TabNode t && !t.isPinned() && ClosedTabNode.fileOf(t.getKey()) != null
+					&& !t.isClosed()) {
+				model().setClosed(t.getKey(), true);
+				keys.add(t.getKey());
+				refs.add(t.getEditorReference());
+			}
+		}
+		if (!refs.isEmpty()) {
+			CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
+			for (String k : keys) { // a cancelled close leaves the editor open: it is not a closed row
+				if (TreeContentProvider.getNodesFactory().getTabNodeByKey(k) != null) {
+					model().setClosed(k, false);
 				}
 			}
-			if (!refs.isEmpty()) {
-				CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
-				for (String k : keys) { // a cancelled close leaves the editor open: it is not a closed row
-					if (TreeContentProvider.getNodesFactory().getTabNodeByKey(k) != null) {
-						model().setClosed(k, false);
-					}
+		}
+		TreeContentProvider.getNodesFactory().syncStructure();
+		TreeContentProvider.refreshTree();
+	}
+
+	/**
+	 * Treats the selected folder as the current project: the editors of scripts in every other folder are closed
+	 * (they stay in the panel as closed rows) and the selected folder's closed scripts are opened. Scripts at the top
+	 * level and pinned scripts are left alone. Unsaved scripts ask before closing, so no text is lost; if the user
+	 * cancels, that script simply stays open.
+	 */
+	public static class ActivateFolder extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			GroupNode target = null;
+			for (Object o : selection()) {
+				if (o instanceof GroupNode g) {
+					target = g;
+					break;
 				}
 			}
-			TreeContentProvider.getNodesFactory().syncStructure();
-			TreeContentProvider.refreshTree();
+			if (target == null) {
+				return null;
+			}
+			String id = target.getFolderId();
+			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> others = new ArrayList<>();
+			for (String key : new ArrayList<>(model().tabKeys())) {
+				var info = model().tab(key);
+				if (info == null || WorkspaceModel.ROOT.equals(info.container())
+						|| model().isDescendant(info.container(), id)) {
+					continue;
+				}
+				TabNode t = TreeContentProvider.getNodesFactory().getTabNodeByKey(key);
+				if (t != null) {
+					others.add(t);
+				}
+			}
+			closeRows(others);
+			new OpenFolderEditors().execute(event);
 			return null;
 		}
 	}
@@ -271,6 +314,73 @@ public final class WorkspaceHandlers {
 			for (int i = 0; i < closed.size(); i++) {
 				closed.get(i).open(i == closed.size() - 1); // only the last one takes the focus
 			}
+			TreeContentProvider.getNodesFactory().syncStructure();
+			TreeContentProvider.refreshTree();
+			return null;
+		}
+	}
+
+	/** Closes editors (unsaved text asks first), then deletes the files and forgets the rows of the scripts. */
+	static void deleteFiles(List<String> keys, List<org.eclipse.ui.IEditorReference> refs,
+			org.eclipse.swt.widgets.Shell shell) {
+		if (!refs.isEmpty()) {
+			CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
+		}
+		for (String key : keys) {
+			if (TreeContentProvider.getNodesFactory().getTabNodeByKey(key) != null) {
+				continue; // editor still open: close was cancelled, keep the script
+			}
+			try {
+				ClosedTabNode.fileOf(key).delete(true, null);
+				model().forgetTab(key);
+			} catch (org.eclipse.core.runtime.CoreException e) {
+				org.eclipse.jface.dialogs.MessageDialog.openError(shell, "Delete script file", e.getMessage());
+			}
+		}
+		TreeContentProvider.getNodesFactory().syncStructure();
+		TreeContentProvider.refreshTree();
+	}
+
+	/** Without confirmation or open editors: for closed rows (used by the integration test). */
+	public static void deleteFiles(List<String> keys) {
+		deleteFiles(keys, new ArrayList<>(), VTView.getTreeViewer().getTree().getShell());
+	}
+
+	/**
+	 * Deletes the files of the selected scripts after a confirmation (the default answer is No). Editors are closed
+	 * first; a script whose close was cancelled (unsaved text) is kept. The rows disappear with the files.
+	 */
+	public static class DeleteScripts extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<String> keys = new ArrayList<>();
+			List<String> names = new ArrayList<>();
+			List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
+			for (Object o : selection().toArray()) {
+				String key = o instanceof TabNode t ? t.getKey() : o instanceof ClosedTabNode c ? c.getKey() : null;
+				var file = key == null ? null : ClosedTabNode.fileOf(key);
+				if (file == null) {
+					continue;
+				}
+				keys.add(key);
+				names.add(file.getFullPath().toString());
+				if (o instanceof TabNode t) {
+					refs.add(t.getEditorReference());
+				}
+			}
+			if (keys.isEmpty()) {
+				return null;
+			}
+			String shown = names.size() > 8 ? String.join("\n", names.subList(0, 8)) + "\n... +" + (names.size() - 8)
+					: String.join("\n", names);
+			var shell = VTView.getTreeViewer().getTree().getShell();
+			boolean yes = new org.eclipse.jface.dialogs.MessageDialog(shell, "Delete script files", null,
+					"Delete " + keys.size() + " script file(s) from disk? This cannot be undone.\n\n" + shown,
+					org.eclipse.jface.dialogs.MessageDialog.WARNING, new String[] { "Delete", "Cancel" }, 1).open() == 0;
+			if (!yes) {
+				return null;
+			}
+			deleteFiles(keys, refs, shell);
 			TreeContentProvider.getNodesFactory().syncStructure();
 			TreeContentProvider.refreshTree();
 			return null;
