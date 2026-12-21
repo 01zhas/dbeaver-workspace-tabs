@@ -889,6 +889,44 @@ final class Suite {
 			settle();
 			check(rowShown("cf_y.sql", true), "legacy folder script not shown");
 		});
+		test("activating a folder opens its scripts and closes the editors of other folders (top-level scripts stay)", () -> {
+			IFile p1 = script("pj1.sql", "-- p1\nselect 1;\n");
+			IFile p2 = script("pj2.sql", "-- p2\nselect 1;\n");
+			IFile top = script("pj_top.sql", "-- top\nselect 1;\n");
+			open(p1);
+			open(p2);
+			open(top);
+			settle();
+			String a = model().createFolder(WorkspaceModel.ROOT, "ProjA");
+			String b = model().createFolder(WorkspaceModel.ROOT, "ProjB");
+			model().move(List.of(Item.tab(key(p1))), a, -1);
+			model().move(List.of(Item.tab(key(p2))), b, -1);
+			settle();
+			selectFolder(a);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.CloseFolderEditors().execute(null);
+			settle();
+			check(!editorOpenOn(p1), "p1 not closed");
+			selectFolder(b);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
+			check(waitFor(() -> editorOpenOn(p2), 5000), "activated folder script not open");
+			selectFolder(a);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
+			check(waitFor(() -> editorOpenOn(p1) && !editorOpenOn(p2), 8000), "activate A: A open, B closed expected");
+			settle();
+			check(editorOpenOn(top), "top-level script was closed");
+			check(model().tab(key(p2)).closed() && rowShown("pj2.sql", true), "B script not kept as closed row");
+		});
+		test("Delete script file removes the file and the row (confirmation stubbed by closing the row first)", () -> {
+			IFile d = script("pj_del.sql", "-- d\nselect 1;\n");
+			String k = key(d);
+			model().ensureTab(k);
+			model().setClosed(k, true);
+			settle();
+			check(fileExists("pj_del.sql"), "file missing before delete");
+			com.abapblog.verticaltabs.handlers.WorkspaceHandlers.deleteFiles(List.of(k));
+			settle();
+			check(!fileExists("pj_del.sql") && model().tab(k) == null, "file or row remains");
+		});
 		test("context menu is grouped into submenus", () -> {
 			selectFolder(fid[0]);
 			org.eclipse.swt.widgets.Menu m = tree().getMenu();
