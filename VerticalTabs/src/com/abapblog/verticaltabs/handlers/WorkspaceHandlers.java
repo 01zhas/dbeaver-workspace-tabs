@@ -280,9 +280,9 @@ public final class WorkspaceHandlers {
 	}
 
 	/**
-	 * Treats the selected folder as the current project: the editors of scripts in every other folder are closed
-	 * (they stay in the panel as closed rows) and the selected folder's closed scripts are opened. Scripts at the top
-	 * level and pinned scripts are left alone. Unsaved scripts ask before closing, so no text is lost; if the user
+	 * Treats the selected folder as the current project: the editors of all other scripts, in other folders
+	 * and at the top level, are closed (they stay in the panel as closed rows) and the selected folder's closed
+	 * scripts are opened. Pinned scripts are left alone. Also run by a double click on a folder. Unsaved scripts ask before closing, so no text is lost; if the user
 	 * cancels, that script simply stays open.
 	 */
 	public static class ActivateFolder extends AbstractHandler {
@@ -302,8 +302,8 @@ public final class WorkspaceHandlers {
 			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> others = new ArrayList<>();
 			for (String key : new ArrayList<>(model().tabKeys())) {
 				var info = model().tab(key);
-				if (info == null || WorkspaceModel.ROOT.equals(info.container())
-						|| model().isDescendant(info.container(), id)) {
+				if (info == null || (!WorkspaceModel.ROOT.equals(info.container())
+						&& model().isDescendant(info.container(), id))) {
 					continue;
 				}
 				TabNode t = TreeContentProvider.getNodesFactory().getTabNodeByKey(key);
@@ -312,7 +312,14 @@ public final class WorkspaceHandlers {
 				}
 			}
 			closeRows(others);
-			new OpenFolderEditors().execute(event);
+			com.abapblog.verticaltabs.workspace.NewScript.setActiveFolder(id);
+			// the rows are re-read after the closes: the closes rebuild the tree
+			GroupNode fresh = TreeContentProvider.getNodesFactory().getFolderNode(id);
+			if (fresh != null) {
+				List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows = new ArrayList<>();
+				collect(fresh, rows, true);
+				openRows(rows);
+			}
 			return null;
 		}
 	}
@@ -321,20 +328,24 @@ public final class WorkspaceHandlers {
 	public static class OpenFolderEditors extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
-			List<ClosedTabNode> closed = new ArrayList<>();
 			// archived scripts are hidden: opening them would show editors the panel has no row for
-			for (var row : selectedFolderRows(true)) {
-				if (row instanceof ClosedTabNode c) {
-					closed.add(c);
-				}
-			}
-			for (int i = 0; i < closed.size(); i++) {
-				closed.get(i).open(i == closed.size() - 1); // only the last one takes the focus
-			}
-			TreeContentProvider.getNodesFactory().syncStructure();
-			TreeContentProvider.refreshTree();
+			openRows(selectedFolderRows(true));
 			return null;
 		}
+	}
+
+	static void openRows(List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows) {
+		List<ClosedTabNode> closed = new ArrayList<>();
+		for (var row : rows) {
+			if (row instanceof ClosedTabNode c) {
+				closed.add(c);
+			}
+		}
+		for (int i = 0; i < closed.size(); i++) {
+			closed.get(i).open(i == closed.size() - 1); // only the last one takes the focus
+		}
+		TreeContentProvider.getNodesFactory().syncStructure();
+		TreeContentProvider.refreshTree();
 	}
 
 	/** Closes editors (unsaved text asks first), then deletes the files and forgets the rows of the scripts. */
