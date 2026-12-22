@@ -190,6 +190,14 @@ final class Suite {
 		return viewer().getTree();
 	}
 
+	private boolean fileExistsAt(String rel) {
+		try {
+			return scripts().findMember(rel) != null;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
 	private IFolder scripts() throws Exception {
 		IProject p = ResourcesPlugin.getWorkspace().getRoot().getProject("General");
 		if (!p.exists()) {
@@ -933,6 +941,28 @@ final class Suite {
 					"active folder not used for a script without folder");
 			check("_".equals(com.abapblog.verticaltabs.workspace.NewScript.diskNameForTest("..")), "unsafe name");
 		});
+		test("a real double click on a folder row (xdotool) activates it", () -> {
+			IFile r1 = script("dc_1.sql", "-- 1\nselect 1;\n");
+			IFile r2 = script("dc_2.sql", "-- 2\nselect 1;\n");
+			open(r1);
+			open(r2);
+			settle();
+			String fa = model().createFolder(WorkspaceModel.ROOT, "DcA");
+			String fb = model().createFolder(WorkspaceModel.ROOT, "DcB");
+			model().move(List.of(Item.tab(key(r1))), fa, -1);
+			model().move(List.of(Item.tab(key(r2))), fb, -1);
+			settle();
+			selectFolder(fa);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.CloseFolderEditors().execute(null);
+			settle();
+			viewer().expandAll();
+			settle();
+			TreeItem row = rowStartingWith("DcA");
+			check(row != null, "folder row DcA not found: " + dump());
+			doubleClick(row);
+			check(waitFor(() -> editorOpenOn(r1) && !editorOpenOn(r2), 8000),
+					"double click did not activate DcA: r1=" + editorOpenOn(r1) + " r2=" + editorOpenOn(r2));
+		});
 		test("Delete script file removes the file and the row (confirmation stubbed by closing the row first)", () -> {
 			IFile d = script("pj_del.sql", "-- d\nselect 1;\n");
 			String k = key(d);
@@ -943,6 +973,70 @@ final class Suite {
 			com.abapblog.verticaltabs.handlers.WorkspaceHandlers.deleteFiles(List.of(k));
 			settle();
 			check(!fileExists("pj_del.sql") && model().tab(k) == null, "file or row remains");
+		});
+		test("disk to panel: a Scripts subfolder and its scripts appear as a folder with closed rows", () -> {
+			IFolder d = scripts().getFolder("ImpDir");
+			if (!d.exists()) {
+				d.create(true, true, null);
+			}
+			IFile imp = d.getFile("imp1.sql");
+			if (!imp.exists()) {
+				imp.create(new ByteArrayInputStream("select 1;".getBytes(StandardCharsets.UTF_8)), true, null);
+			}
+			com.abapblog.verticaltabs.workspace.DiskSync.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+			settle();
+			String id = null;
+			for (var fo : model().folders()) {
+				if (fo.name().equals("ImpDir")) {
+					id = fo.id();
+				}
+			}
+			check(id != null, "folder ImpDir not listed");
+			var t = model().tab(key(imp));
+			check(t != null && id.equals(t.container()) && t.closed(), "script not listed as a closed row in ImpDir");
+			int before = model().folders().size();
+			com.abapblog.verticaltabs.workspace.DiskSync.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+			check(model().folders().size() == before, "second import duplicated folders");
+		});
+		test("panel to disk: move and folder rename move the file, the connection binding is kept, nothing is overwritten", () -> {
+			IFile cd = scripts().getFile("col_dev.sql");
+			check(cd.exists(), "setup file col_dev.sql missing");
+			Object ds0 = org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(cd);
+			check(ds0 != null, "col_dev.sql has no connection to begin with");
+			String fid2 = model().createFolder(WorkspaceModel.ROOT, "MoveProj");
+			String k0 = key(cd);
+			model().ensureTab(k0);
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(k0)), fid2, -1));
+			check(waitFor(() -> fileExistsAt("MoveProj/col_dev.sql"), 8000), "file not moved into Scripts/MoveProj");
+			IFile moved = scripts().getFolder("MoveProj").getFile("col_dev.sql");
+			Object ds1 = org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(moved);
+			check(waitFor(() -> org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(moved) == ds0, 6000),
+					"connection binding lost on move: " + ds1);
+			check(waitFor(() -> model().tab(key(moved)) != null && fid2.equals(model().tab(key(moved)).container()), 5000),
+					"row did not follow the file");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().renameFolder(fid2, "MoveProj2"));
+			check(waitFor(() -> fileExistsAt("MoveProj2/col_dev.sql") && !fileExistsAt("MoveProj"), 15000),
+					"folder rename did not move the file / left the old folder");
+			IFile moved2 = scripts().getFolder("MoveProj2").getFile("col_dev.sql");
+			check(waitFor(() -> org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(moved2) == ds0, 6000),
+					"connection binding lost on folder rename: " + org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(moved2));
+			// name taken: the file stays, both contents survive
+			IFile dup = script("dup_c.sql", "-- root copy\n");
+			IFolder cdir = scripts().getFolder("Coll");
+			if (!cdir.exists()) {
+				cdir.create(true, true, null);
+			}
+			IFile other = cdir.getFile("dup_c.sql");
+			other.create(new ByteArrayInputStream("-- folder copy\n".getBytes(StandardCharsets.UTF_8)), true, null);
+			String coll = model().createFolder(WorkspaceModel.ROOT, "Coll");
+			String kd = key(dup);
+			model().ensureTab(kd);
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(kd)), coll, -1));
+			pump(2500);
+			check(dup.exists() && other.exists(), "a file vanished on a name clash");
+			try (var in = other.getContents()) {
+				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("folder copy"), "target file was overwritten");
+			}
 		});
 		test("context menu is grouped into submenus", () -> {
 			selectFolder(fid[0]);
@@ -1635,6 +1729,18 @@ final class Suite {
 			throw new AssertionError(e);
 		}
 		pump(800);
+	}
+
+	private void doubleClick(TreeItem row) {
+		Point p = middleOf(row);
+		try {
+			Process pr = new ProcessBuilder("xdotool", "mousemove", "" + p.x, "" + p.y, "sleep", "0.3", "click", "--repeat", "2",
+					"--delay", "80", "1").inheritIO().start();
+			waitFor(() -> !pr.isAlive(), 10_000);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		pump(1500);
 	}
 
 	private void click(TreeItem row, boolean ctrl) {
