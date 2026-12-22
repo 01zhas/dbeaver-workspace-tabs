@@ -472,9 +472,7 @@ public final class WorkspaceModel {
 		TabInfo t = tabs.get(key);
 		if (t != null && t.closed != closed) {
 			t.closed = closed;
-			if (closed) {
-				t.live = false;
-			}
+			t.live = !closed; // an editor is open again, or the script was closed on purpose
 			fire(true, t.container);
 		}
 	}
@@ -666,9 +664,17 @@ public final class WorkspaceModel {
 				closedNow.add(k);
 			}
 		});
+		Map<String, Boolean> liveNow = new HashMap<>(); // "an editor is open" follows the editors too
+		tabs.forEach((k, t) -> liveNow.put(k, t.live));
 		try {
 			WorkspaceStore.fromBytes(snapshot, this);
-			tabs.forEach((k, t) -> t.closed = closedNow.contains(k));
+			tabs.forEach((k, t) -> {
+				t.closed = closedNow.contains(k);
+				Boolean live = liveNow.get(k); // a tab that is not in the model now keeps what the snapshot says
+				if (live != null) {
+					t.live = live;
+				}
+			});
 		} finally {
 			recording = was;
 		}

@@ -81,6 +81,29 @@ class WorkspaceStoreTest {
 		assertFalse(r.tab("file:/proj/Scripts/b.sql").live());
 		r.setClosed(key, true);
 		assertFalse(r.tab(key).live(), "closing on purpose ends the lost-script guard");
+		// a cancelled close (closed, then open again) is live again
+		r.setClosed(key, false);
+		assertTrue(r.tab(key).live());
+		// undo must not take the flag of the snapshot: it follows the editors, like the closed flag
+		r.setAlias(key, "x");
+		r.setLive("file:/proj/Scripts/b.sql", true);
+		assertTrue(r.undo());
+		assertTrue(r.tab(key).live());
+		assertTrue(r.tab("file:/proj/Scripts/b.sql").live());
+		// a script opened after the change and absent from the undo snapshot keeps its flag through undo and redo
+		String late = "file:/proj/Scripts/late.sql";
+		r.setAlias(key, "y");
+		r.ensureTab(late);
+		r.setLive(late, true);
+		assertTrue(r.undo());
+		assertTrue(r.redo());
+		assertTrue(r.tab(late).live(), "undo and redo dropped the flag of a script opened meanwhile");
+		// renaming an open script moves its flag with it; a later undo keeps it
+		String moved = "file:/proj/Scripts/moved.sql";
+		r.renameTabKey(late, moved);
+		r.setAlias(moved, "z");
+		assertTrue(r.undo());
+		assertTrue(r.tab(moved).live(), "undo dropped the flag of a renamed open script");
 	}
 
 	@Test
