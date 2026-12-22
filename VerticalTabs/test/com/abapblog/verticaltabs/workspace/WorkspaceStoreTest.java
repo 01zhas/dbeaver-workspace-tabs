@@ -90,6 +90,14 @@ class WorkspaceStoreTest {
 		assertTrue(r.undo());
 		assertTrue(r.tab(key).live());
 		assertTrue(r.tab("file:/proj/Scripts/b.sql").live());
+		// a script opened after the change and absent from the undo snapshot keeps its flag through undo and redo
+		String late = "file:/proj/Scripts/late.sql";
+		r.setAlias(key, "y");
+		r.ensureTab(late);
+		r.setLive(late, true);
+		assertTrue(r.undo());
+		assertTrue(r.redo());
+		assertTrue(r.tab(late).live(), "undo and redo dropped the flag of a script opened meanwhile");
 	}
 
 	@Test
