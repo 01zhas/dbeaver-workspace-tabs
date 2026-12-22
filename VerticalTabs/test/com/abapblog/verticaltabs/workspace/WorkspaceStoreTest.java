@@ -70,6 +70,20 @@ class WorkspaceStoreTest {
 	}
 
 	@Test
+	void liveFlagSurvivesRestartAndIsClearedByClose() throws Exception {
+		WorkspaceModel m = sample();
+		String key = "file:/proj/Scripts/a.sql";
+		m.setLive(key, true);
+		WorkspaceStore.write(dir, WorkspaceStore.snapshot(m));
+		WorkspaceModel r = new WorkspaceModel();
+		assertEquals(LoadResult.LOADED, WorkspaceStore.load(dir, r));
+		assertTrue(r.tab(key).live());
+		assertFalse(r.tab("file:/proj/Scripts/b.sql").live());
+		r.setClosed(key, true);
+		assertFalse(r.tab(key).live(), "closing on purpose ends the lost-script guard");
+	}
+
+	@Test
 	void storedFileContainsNoSqlOnlyMetadata() throws Exception {
 		WorkspaceStore.write(dir, WorkspaceStore.snapshot(sample()));
 		String xml = Files.readString(dir.resolve(WorkspaceStore.FILE));

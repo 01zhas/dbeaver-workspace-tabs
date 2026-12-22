@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Fixed:** top-level scripts that were open when DBeaver ended without restoring their editors (a crash, a kill, or a start without "reopen editors") vanished from the panel, which looked like lost scripts (#40). The panel now remembers which scripts had an editor at the last save and lists those as "closed" rows. Scripts lost this way before this version stay in `workspace-state.xml`; open them from DBeaver's Scripts folder once and they are tracked again.
 - **Changed:** "Unarchive" is only offered in the context menu while "Show archived" is on (before, it was shown next to "Archive" all the time).
 - **Fixed:** cancelling the "Save?" prompt when closing a script with the row's X button left the editor open but turned its row into a "closed" row.
 - **Fixed:** "Delete script file…" on a pinned open script did nothing (the script was mistaken for one whose close was cancelled); it now deletes it (#37).
