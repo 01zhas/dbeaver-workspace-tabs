@@ -98,6 +98,12 @@ class WorkspaceStoreTest {
 		assertTrue(r.undo());
 		assertTrue(r.redo());
 		assertTrue(r.tab(late).live(), "undo and redo dropped the flag of a script opened meanwhile");
+		// renaming an open script moves its flag with it; a later undo keeps it
+		String moved = "file:/proj/Scripts/moved.sql";
+		r.renameTabKey(late, moved);
+		r.setAlias(moved, "z");
+		assertTrue(r.undo());
+		assertTrue(r.tab(moved).live(), "undo dropped the flag of a renamed open script");
 	}
 
 	@Test

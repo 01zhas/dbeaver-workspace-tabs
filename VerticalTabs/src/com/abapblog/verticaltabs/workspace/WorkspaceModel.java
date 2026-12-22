@@ -129,9 +129,6 @@ public final class WorkspaceModel {
 
 	private final Map<String, Folder> folders = new LinkedHashMap<>();
 	private final Map<String, TabInfo> tabs = new LinkedHashMap<>();
-	/** Scripts with an editor open (or open at the last save), kept apart from the tabs so undo and redo cannot lose it. */
-	private final Set<String> liveKeys = new HashSet<>();
-	private boolean restoring;
 	private final Map<String, List<Item>> children = new HashMap<>();
 	private final List<Listener> listeners = new CopyOnWriteArrayList<>();
 	private final Deque<byte[]> undo = new ArrayDeque<>();
@@ -475,7 +472,7 @@ public final class WorkspaceModel {
 		TabInfo t = tabs.get(key);
 		if (t != null && t.closed != closed) {
 			t.closed = closed;
-			markLive(key, t, !closed); // an editor is open again, or the script was closed on purpose
+			t.live = !closed; // an editor is open again, or the script was closed on purpose
 			fire(true, t.container);
 		}
 	}
@@ -484,17 +481,8 @@ public final class WorkspaceModel {
 	public void setLive(String key, boolean live) {
 		TabInfo t = tabs.get(key);
 		if (t != null && t.live != live) {
-			markLive(key, t, live);
+			t.live = live;
 			fire(false, t.container);
-		}
-	}
-
-	private void markLive(String key, TabInfo t, boolean live) {
-		t.live = live;
-		if (live) {
-			liveKeys.add(key);
-		} else {
-			liveKeys.remove(key);
 		}
 	}
 
@@ -676,16 +664,18 @@ public final class WorkspaceModel {
 				closedNow.add(k);
 			}
 		});
-		restoring = true;
+		Map<String, Boolean> liveNow = new HashMap<>(); // "an editor is open" follows the editors too
+		tabs.forEach((k, t) -> liveNow.put(k, t.live));
 		try {
 			WorkspaceStore.fromBytes(snapshot, this);
-			// "an editor is open" follows the editors too, also for a tab the snapshot did not hold
 			tabs.forEach((k, t) -> {
 				t.closed = closedNow.contains(k);
-				t.live = liveKeys.contains(k);
+				Boolean live = liveNow.get(k); // a tab that is not in the model now keeps what the snapshot says
+				if (live != null) {
+					t.live = live;
+				}
 			});
 		} finally {
-			restoring = false;
 			recording = was;
 		}
 		fire(true, ROOT);
@@ -739,9 +729,6 @@ public final class WorkspaceModel {
 		t.archived = archived;
 		t.closed = closed;
 		t.live = live;
-		if (live && !restoring) {
-			liveKeys.add(key);
-		}
 		t.container = container;
 		tabs.put(key, t);
 		children.get(container).add(Item.tab(key));
