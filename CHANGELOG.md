@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Changed:** "Unarchive" is only offered in the context menu while "Show archived" is on (before, it was shown next to "Archive" all the time).
+- **Fixed:** cancelling the "Save?" prompt when closing a script with the row's X button left the editor open but turned its row into a "closed" row.
 - **Fixed:** "Delete script file…" on a pinned open script did nothing (the script was mistaken for one whose close was cancelled); it now deletes it (#37).
 - **Added:** "Activate folder (work only on it)" in a folder's "Folder editors" menu. The folder works like a project: its closed scripts are opened and the editors of every other folder are closed. All scripts stay in the panel as closed rows, so switching back is one click. Scripts at the top level and pinned scripts stay as they are. Unsaved scripts ask before closing; if you cancel, that script stays open, so no text is lost.
 - **Added:** "Delete script file..." on a script row (open or closed). After a confirmation (default Cancel) the editor is closed and the file is deleted from disk; the row disappears. Unsaved text asks first. "Remove from panel" still keeps the file.
