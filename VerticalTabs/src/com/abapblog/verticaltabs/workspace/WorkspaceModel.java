@@ -93,6 +93,8 @@ public final class WorkspaceModel {
 		boolean archived;
 		/** The editor was closed on purpose (a folder was closed); the script stays listed as a row without editor. */
 		boolean closed;
+		/** An editor was open at the last save. If none is open after a start, the script stays as a row (no lost script). */
+		boolean live;
 		String container = ROOT;
 
 		public String alias() {
@@ -109,6 +111,10 @@ public final class WorkspaceModel {
 
 		public boolean closed() {
 			return closed;
+		}
+
+		public boolean live() {
+			return live;
 		}
 
 		public String container() {
@@ -466,7 +472,19 @@ public final class WorkspaceModel {
 		TabInfo t = tabs.get(key);
 		if (t != null && t.closed != closed) {
 			t.closed = closed;
+			if (closed) {
+				t.live = false;
+			}
 			fire(true, t.container);
+		}
+	}
+
+	/** An editor of the script is open now; saved so a restart without that editor keeps a row for it. */
+	public void setLive(String key, boolean live) {
+		TabInfo t = tabs.get(key);
+		if (t != null && t.live != live) {
+			t.live = live;
+			fire(false, t.container);
 		}
 	}
 
@@ -691,6 +709,11 @@ public final class WorkspaceModel {
 	}
 
 	void loadTab(String key, String container, String alias, boolean pinned, boolean archived, boolean closed) {
+		loadTab(key, container, alias, pinned, archived, closed, false);
+	}
+
+	void loadTab(String key, String container, String alias, boolean pinned, boolean archived, boolean closed,
+			boolean live) {
 		if (tabs.containsKey(key)) {
 			return; // duplicate key in a damaged file: first wins
 		}
@@ -699,6 +722,7 @@ public final class WorkspaceModel {
 		t.pinned = pinned;
 		t.archived = archived;
 		t.closed = closed;
+		t.live = live;
 		t.container = container;
 		tabs.put(key, t);
 		children.get(container).add(Item.tab(key));

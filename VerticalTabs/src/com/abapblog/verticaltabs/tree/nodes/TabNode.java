@@ -72,6 +72,7 @@ public class TabNode extends TreeNode implements IPropertyListener, Comparable<T
 			WorkspaceService.get().model().setClosed(key, false); // its editor is open again
 		}
 		WorkspaceService.get().registerTab(key, editorReference);
+		WorkspaceService.get().model().setLive(key, true);
 		WorkspaceService.get().setTitle(key, getOriginalTitle());
 	}
 

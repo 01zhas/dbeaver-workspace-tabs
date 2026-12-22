@@ -207,20 +207,36 @@ public final class WorkspaceHandlers {
 	/** Rows (open and closed scripts) of a folder and its subfolders. */
 	private static void collect(com.abapblog.verticaltabs.tree.nodes.ITreeNode node,
 			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> into) {
+		collect(node, into, false);
+	}
+
+	/** {@code skipArchived}: archived scripts and folders are hidden from the panel, so they are not acted on. */
+	private static void collect(com.abapblog.verticaltabs.tree.nodes.ITreeNode node,
+			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> into, boolean skipArchived) {
 		for (com.abapblog.verticaltabs.tree.nodes.ITreeNode c : node.getChildren()) {
-			if (c instanceof TabNode || c instanceof ClosedTabNode) {
-				into.add(c);
-			} else {
-				collect(c, into);
+			if (c instanceof TabNode t) {
+				if (!skipArchived || !model().isArchived(Item.tab(t.getKey()))) {
+					into.add(c);
+				}
+			} else if (c instanceof ClosedTabNode k) {
+				if (!skipArchived || !model().isArchived(Item.tab(k.getKey()))) {
+					into.add(c);
+				}
+			} else if (!(skipArchived && c instanceof GroupNode g && model().isArchived(Item.folder(g.getFolderId())))) {
+				collect(c, into, skipArchived);
 			}
 		}
 	}
 
 	private static List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> selectedFolderRows() {
+		return selectedFolderRows(false);
+	}
+
+	private static List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> selectedFolderRows(boolean skipArchived) {
 		List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows = new ArrayList<>();
 		for (Object o : selection()) {
 			if (o instanceof GroupNode g) {
-				collect(g, rows);
+				collect(g, rows, skipArchived);
 			}
 		}
 		return rows;
@@ -306,7 +322,8 @@ public final class WorkspaceHandlers {
 		@Override
 		public Object execute(ExecutionEvent event) {
 			List<ClosedTabNode> closed = new ArrayList<>();
-			for (var row : selectedFolderRows()) {
+			// archived scripts are hidden: opening them would show editors the panel has no row for
+			for (var row : selectedFolderRows(true)) {
 				if (row instanceof ClosedTabNode c) {
 					closed.add(c);
 				}
