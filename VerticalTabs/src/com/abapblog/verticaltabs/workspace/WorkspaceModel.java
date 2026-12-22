@@ -472,9 +472,7 @@ public final class WorkspaceModel {
 		TabInfo t = tabs.get(key);
 		if (t != null && t.closed != closed) {
 			t.closed = closed;
-			if (closed) {
-				t.live = false;
-			}
+			t.live = !closed; // an editor is open again, or the script was closed on purpose
 			fire(true, t.container);
 		}
 	}
@@ -661,14 +659,21 @@ public final class WorkspaceModel {
 		boolean was = recording;
 		recording = false;
 		Set<String> closedNow = new HashSet<>(); // closed rows follow the editors, not the undo history
+		Set<String> liveNow = new HashSet<>(); // so does "an editor is open"
 		tabs.forEach((k, t) -> {
 			if (t.closed) {
 				closedNow.add(k);
 			}
+			if (t.live) {
+				liveNow.add(k);
+			}
 		});
 		try {
 			WorkspaceStore.fromBytes(snapshot, this);
-			tabs.forEach((k, t) -> t.closed = closedNow.contains(k));
+			tabs.forEach((k, t) -> {
+				t.closed = closedNow.contains(k);
+				t.live = liveNow.contains(k);
+			});
 		} finally {
 			recording = was;
 		}

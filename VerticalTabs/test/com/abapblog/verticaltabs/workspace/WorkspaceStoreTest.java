@@ -81,6 +81,15 @@ class WorkspaceStoreTest {
 		assertFalse(r.tab("file:/proj/Scripts/b.sql").live());
 		r.setClosed(key, true);
 		assertFalse(r.tab(key).live(), "closing on purpose ends the lost-script guard");
+		// a cancelled close (closed, then open again) is live again
+		r.setClosed(key, false);
+		assertTrue(r.tab(key).live());
+		// undo must not take the flag of the snapshot: it follows the editors, like the closed flag
+		r.setAlias(key, "x");
+		r.setLive("file:/proj/Scripts/b.sql", true);
+		assertTrue(r.undo());
+		assertTrue(r.tab(key).live());
+		assertTrue(r.tab("file:/proj/Scripts/b.sql").live());
 	}
 
 	@Test
