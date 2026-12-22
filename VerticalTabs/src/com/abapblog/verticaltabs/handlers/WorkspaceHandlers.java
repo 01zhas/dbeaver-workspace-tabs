@@ -327,8 +327,11 @@ public final class WorkspaceHandlers {
 			CloseEditor.closeEditors(refs.toArray(new org.eclipse.ui.IEditorReference[0]));
 		}
 		for (String key : keys) {
-			if (TreeContentProvider.getNodesFactory().getTabNodeByKey(key) != null) {
-				continue; // editor still open: close was cancelled, keep the script
+			TabNode node = TreeContentProvider.getNodesFactory().getTabNodeByKey(key);
+			// editor still open: close was cancelled, keep the script. A pinned script keeps its (closed) node, so
+			// ask the page whether the editor is really still there instead of whether the node exists.
+			if (node != null && node.getEditorReference() != null && isOpen(node.getEditorReference())) {
+				continue;
 			}
 			try {
 				ClosedTabNode.fileOf(key).delete(true, null);
@@ -339,6 +342,12 @@ public final class WorkspaceHandlers {
 		}
 		TreeContentProvider.getNodesFactory().syncStructure();
 		TreeContentProvider.refreshTree();
+	}
+
+	private static boolean isOpen(org.eclipse.ui.IEditorReference ref) {
+		var win = org.eclipse.ui.PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+		var page = win == null ? null : win.getActivePage();
+		return page != null && java.util.Arrays.asList(page.getEditorReferences()).contains(ref);
 	}
 
 	/** Without confirmation or open editors: for closed rows (used by the integration test). */
