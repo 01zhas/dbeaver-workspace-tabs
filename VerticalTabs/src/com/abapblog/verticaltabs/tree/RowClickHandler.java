@@ -75,6 +75,11 @@ public class RowClickHandler {
 						.asyncExec(() -> CellEditingSupport.setSelectedNodeNameEditable(treeNode));
 				break;
 			}
+			if (e.count >= 2 && e.button == 1 && treeNode instanceof com.abapblog.verticaltabs.tree.nodes.GroupNode) {
+				// double click on a folder: make it the current project (other editors close, scripts stay listed)
+				new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
+				break;
+			}
 			if (e.count < 2
 					&& store.getString(PreferenceConstants.TAB_NAVIGATION).equals(TabNavigation.AT_DOUBLE_CLICK.name()))
 				break;

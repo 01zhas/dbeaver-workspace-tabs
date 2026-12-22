@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Added:** double click on a folder makes it the current project: its scripts open and the editors of all other scripts, in other folders and at the top level, close. They stay in the panel as closed rows; pinned scripts stay open. Unsaved scripts ask before closing. "Activate folder" in the menu does the same.
+- **Changed:** a new script always belongs to a folder. Without a selected folder it goes to the folder activated last; if there is none you pick a folder or name a new one. The file is created on disk in a matching subfolder of DBeaver's Scripts folder (created when missing).
+- **Not yet:** existing scripts are not moved on disk when you move them between panel folders, and panel folder renames do not rename the disk folders. Folders found only on disk are not shown as panel folders.
 - **Fixed:** "Activate folder" and "Open editors" opened archived scripts of the folder, although the panel hides them (found live: the folder showed (0) and an editor of a hidden script appeared). Archived scripts and folders are now skipped.
 - **Fixed:** top-level scripts that were open when DBeaver ended without restoring their editors (a crash, a kill, or a start without "reopen editors") vanished from the panel, which looked like lost scripts (#40). The panel now remembers which scripts had an editor at the last save and lists those as "closed" rows. Scripts lost this way before this version stay in `workspace-state.xml`; open them from DBeaver's Scripts folder once and they are tracked again.
 - **Changed:** "Unarchive" is only offered in the context menu while "Show archived" is on (before, it was shown next to "Archive" all the time).

@@ -20,6 +20,70 @@ public final class NewScript {
 	private NewScript() {
 	}
 
+	/** The folder last activated as the current project; new scripts without a selected folder go there. */
+	private static String activeFolder;
+
+	public static void setActiveFolder(String folderId) {
+		activeFolder = folderId;
+	}
+
+	/**
+	 * A script always lives in a folder. A real folder is used as is; otherwise the active one; otherwise the user
+	 * picks a folder or names a new one. Null when cancelled.
+	 */
+	public static String requireFolder(Shell shell, String folder) {
+		WorkspaceModel m = WorkspaceService.get().model();
+		if (folder != null && !WorkspaceModel.ROOT.equals(folder) && m.hasFolder(folder)) {
+			return folder;
+		}
+		if (activeFolder != null && m.hasFolder(activeFolder) && !m.folder(activeFolder).archived()) {
+			return activeFolder;
+		}
+		List<WorkspaceModel.Folder> existing = new ArrayList<>();
+		for (WorkspaceModel.Folder f : m.folders()) {
+			if (!f.archived()) {
+				existing.add(f);
+			}
+		}
+		if (!existing.isEmpty()) {
+			var dialog = new org.eclipse.ui.dialogs.ElementListSelectionDialog(shell,
+					new org.eclipse.jface.viewers.LabelProvider() {
+						@Override
+						public String getText(Object o) {
+							return o instanceof WorkspaceModel.Folder f ? m.pathString(f.id()) : "New folder...";
+						}
+					});
+			List<Object> options = new ArrayList<>(existing);
+			options.add("New folder...");
+			dialog.setElements(options.toArray());
+			dialog.setTitle("New script");
+			dialog.setMessage("A script belongs to a folder. Choose one:");
+			dialog.setMultipleSelection(false);
+			if (dialog.open() != org.eclipse.jface.window.Window.OK) {
+				return null;
+			}
+			if (dialog.getFirstResult() instanceof WorkspaceModel.Folder f) {
+				return f.id();
+			}
+		}
+		var ask = new org.eclipse.jface.dialogs.InputDialog(shell, "New folder", "Folder (project) name:", "",
+				name -> RenameService.problem(name));
+		if (ask.open() != org.eclipse.jface.window.Window.OK) {
+			return null;
+		}
+		return m.createFolder(WorkspaceModel.ROOT, ask.getValue());
+	}
+
+	/** A folder name usable as a directory name. */
+	static String diskName(String name) {
+		String n = name.replaceAll("[\\\\/:*?\"<>|\\u0000]", "_").trim();
+		return n.isEmpty() || n.equals(".") || n.equals("..") ? "_" : n;
+	}
+
+	public static String diskNameForTest(String name) {
+		return diskName(name);
+	}
+
 	/** A connection with the number of scripts in the folder that use it. */
 	public record Choice(String id, String name, int count) {
 	}
@@ -43,6 +107,10 @@ public final class NewScript {
 	/** Script with the given connection; null id asks: most common in folder, else current, else the dialog. */
 	public static void create(Shell shell, String folder, String connectionId) {
 		try {
+			folder = requireFolder(shell, folder);
+			if (folder == null) {
+				return;
+			}
 			Impl.create(shell, folder, connectionId);
 		} catch (LinkageError e) {
 			// no DBeaver
@@ -54,6 +122,10 @@ public final class NewScript {
 	/** Always shows DBeaver's connection dialog. */
 	public static void createWithDialog(Shell shell, String folder) {
 		try {
+			folder = requireFolder(shell, folder);
+			if (folder == null) {
+				return;
+			}
 			Impl.createWithDialog(shell, folder);
 		} catch (LinkageError e) {
 			// no DBeaver
@@ -131,10 +203,27 @@ public final class NewScript {
 			open(dialog.getDataSource(), folder);
 		}
 
+		/** The folder under DBeaver's Scripts folder that mirrors the panel folder, created when missing. */
+		static org.eclipse.jface.viewers.ISelection diskFolder(String folder) throws Exception {
+			var project = project();
+			if (project == null || folder == null || WorkspaceModel.ROOT.equals(folder)) {
+				return StructuredSelection.EMPTY;
+			}
+			org.eclipse.core.resources.IFolder dir = org.jkiss.dbeaver.ui.editors.sql.SQLEditorUtils
+					.getScriptsFolder(project, true);
+			for (String name : WorkspaceService.get().model().pathOf(folder)) {
+				dir = dir.getFolder(diskName(name));
+				if (!dir.exists()) {
+					dir.create(true, true, null);
+				}
+			}
+			return new StructuredSelection(dir);
+		}
+
 		static void open(org.jkiss.dbeaver.model.DBPDataSourceContainer ds, String folder) throws Exception {
 			var ctx = new org.jkiss.dbeaver.ui.editors.sql.handlers.SQLNavigatorContext(ds, null);
 			var file = org.jkiss.dbeaver.ui.editors.sql.handlers.SQLEditorHandlerOpenEditor.openNewEditor(ctx,
-					StructuredSelection.EMPTY);
+					diskFolder(folder));
 			if (file == null) {
 				return;
 			}

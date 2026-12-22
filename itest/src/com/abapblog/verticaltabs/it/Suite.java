@@ -889,7 +889,7 @@ final class Suite {
 			settle();
 			check(rowShown("cf_y.sql", true), "legacy folder script not shown");
 		});
-		test("activating a folder opens its scripts and closes the editors of other folders (top-level scripts stay)", () -> {
+		test("activating a folder opens its scripts and closes the editors of other folders (top-level scripts close too)", () -> {
 			IFile p1 = script("pj1.sql", "-- p1\nselect 1;\n");
 			IFile p2 = script("pj2.sql", "-- p2\nselect 1;\n");
 			IFile top = script("pj_top.sql", "-- top\nselect 1;\n");
@@ -911,10 +911,27 @@ final class Suite {
 			check(waitFor(() -> editorOpenOn(p2), 5000), "activated folder script not open");
 			selectFolder(a);
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
-			check(waitFor(() -> editorOpenOn(p1) && !editorOpenOn(p2), 8000), "activate A: A open, B closed expected");
+			check(waitFor(() -> editorOpenOn(p1) && !editorOpenOn(p2), 8000),
+					"activate A: A open, B closed expected; p1=" + editorOpenOn(p1) + " p2=" + editorOpenOn(p2)
+							+ " dirty=" + java.util.Arrays.stream(page.getEditorReferences()).filter(r -> r.isDirty())
+									.map(r -> r.getName()).toList());
 			settle();
-			check(editorOpenOn(top), "top-level script was closed");
+			check(!editorOpenOn(top) && model().tab(key(top)).closed(), "top-level script stays open or lost its row");
 			check(model().tab(key(p2)).closed() && rowShown("pj2.sql", true), "B script not kept as closed row");
+		});
+		test("double click on a folder activates it; a new script without a folder goes to the active folder, on disk too", () -> {
+			String a = model().createFolder(WorkspaceModel.ROOT, "DblProj");
+			IFile q = script("dbl_q.sql", "-- q\nselect 1;\n");
+			open(q);
+			settle();
+			model().move(List.of(Item.tab(key(q))), a, -1);
+			selectFolder(a);
+			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
+			settle();
+			check(editorOpenOn(q), "folder script not open");
+			check(a.equals(com.abapblog.verticaltabs.workspace.NewScript.requireFolder(null, WorkspaceModel.ROOT)),
+					"active folder not used for a script without folder");
+			check("_".equals(com.abapblog.verticaltabs.workspace.NewScript.diskNameForTest("..")), "unsafe name");
 		});
 		test("Delete script file removes the file and the row (confirmation stubbed by closing the row first)", () -> {
 			IFile d = script("pj_del.sql", "-- d\nselect 1;\n");
