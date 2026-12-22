@@ -345,6 +345,14 @@
                </visibleWhen>
             </command>
          </menu>
+         <menu id="com.abapblog.verticaltabs.menu.disk" label="Scripts folder">
+            <command
+                  commandId="com.abapblog.verticaltabs.commands.syncFolderToDisk"
+                  label="Move files to match folders"
+                  style="push"
+                  tooltip="Move the files of these scripts into Scripts subfolders named like their panel folders">
+            </command>
+         </menu>
          <menu id="com.abapblog.verticaltabs.menu.editors" label="Folder editors">
             <command
                   commandId="com.abapblog.verticaltabs.commands.activateFolder"
@@ -679,6 +687,12 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$ActivateFolder"
             id="com.abapblog.verticaltabs.commands.activateFolder"
             name="Activate folder (work only on it)">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$SyncFolderToDisk"
+            id="com.abapblog.verticaltabs.commands.syncFolderToDisk"
+            name="Move files to match folders">
       </command>
       <command
             category="com.abapblog.verticaltabs.commands.category"

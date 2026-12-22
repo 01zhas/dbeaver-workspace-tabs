@@ -76,8 +76,7 @@ public final class NewScript {
 
 	/** A folder name usable as a directory name. */
 	static String diskName(String name) {
-		String n = name.replaceAll("[\\\\/:*?\"<>|\\u0000]", "_").trim();
-		return n.isEmpty() || n.equals(".") || n.equals("..") ? "_" : n;
+		return DiskSync.diskName(name);
 	}
 
 	public static String diskNameForTest(String name) {

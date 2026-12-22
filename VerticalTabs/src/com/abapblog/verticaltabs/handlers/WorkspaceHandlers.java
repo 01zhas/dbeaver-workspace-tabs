@@ -38,7 +38,7 @@ public final class WorkspaceHandlers {
 	static void createAndEdit(String parent, String name, List<Item> adopt) {
 		String id = model().createFolder(parent, name);
 		if (adopt != null && !adopt.isEmpty()) {
-			model().move(adopt, id, -1);
+			DiskSyncUi.sync(() -> model().move(adopt, id, -1));
 		}
 		model().setExpanded(id, true);
 		TreeViewer v = VTView.getTreeViewer();
@@ -128,7 +128,7 @@ public final class WorkspaceHandlers {
 		public Object execute(ExecutionEvent event) {
 			for (Object o : selection().toArray()) {
 				if (o instanceof GroupNode g) {
-					model().deleteFolder(g.getFolderId());
+					DiskSyncUi.sync(() -> model().deleteFolder(g.getFolderId()));
 				}
 			}
 			return null;
@@ -148,7 +148,7 @@ public final class WorkspaceHandlers {
 					items.add(Item.folder(g.getFolderId()));
 				}
 			}
-			model().move(items, WorkspaceModel.ROOT, -1);
+			DiskSyncUi.sync(() -> model().move(items, WorkspaceModel.ROOT, -1));
 			return null;
 		}
 	}
@@ -424,6 +424,26 @@ public final class WorkspaceHandlers {
 		}
 	}
 
+	/** Moves the files of the selected folders' scripts (or the selected scripts) into the matching Scripts subfolders. */
+	public static class SyncFolderToDisk extends AbstractHandler {
+		@Override
+		public Object execute(ExecutionEvent event) {
+			List<String> keys = new ArrayList<>();
+			for (Object o : selection()) {
+				if (o instanceof TabNode t) {
+					keys.add(t.getKey());
+				} else if (o instanceof ClosedTabNode c) {
+					keys.add(c.getKey());
+				}
+			}
+			for (var row : selectedFolderRows()) {
+				keys.add(row instanceof TabNode t ? t.getKey() : ((ClosedTabNode) row).getKey());
+			}
+			com.abapblog.verticaltabs.workspace.DiskSync.reconcile(keys, DiskSyncUi::dirty);
+			return null;
+		}
+	}
+
 	/** Hides the selected folders and scripts from the view. Nothing is deleted or closed. */
 	public static class Archive extends AbstractHandler {
 		@Override
@@ -456,7 +476,7 @@ public final class WorkspaceHandlers {
 	public static class UndoOrganize extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
-			model().undo();
+			DiskSyncUi.sync(() -> model().undo());
 			return null;
 		}
 
@@ -469,7 +489,7 @@ public final class WorkspaceHandlers {
 	public static class RedoOrganize extends AbstractHandler {
 		@Override
 		public Object execute(ExecutionEvent event) {
-			model().redo();
+			DiskSyncUi.sync(() -> model().redo());
 			return null;
 		}
 

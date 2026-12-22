@@ -50,7 +50,8 @@ public class CellEditingSupport extends EditingSupport {
 		} else if (element instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode closed) {
 			RenameService.renameClosed(closed.getFile(), text);
 		} else if (element instanceof GroupNode group) {
-			WorkspaceService.get().model().renameFolder(group.getFolderId(), text);
+			com.abapblog.verticaltabs.handlers.DiskSyncUi
+					.sync(() -> WorkspaceService.get().model().renameFolder(group.getFolderId(), text));
 		}
 		nodeSelectedForEditing = null;
 		TreeContentProvider.refreshNode((ITreeNode) element);

@@ -45,11 +45,16 @@ public final class ResourceSync implements IResourceChangeListener {
 			return;
 		}
 		Map<IPath, IFile> changes = new LinkedHashMap<>(); // old path -> new file, or null when deleted
+		boolean[] added = { false };
 		try {
 			delta.accept(d -> {
 				IResource r = d.getResource();
 				if (r instanceof IProject && d.getKind() == IResourceDelta.CHANGED && (d.getFlags() & IResourceDelta.OPEN) != 0) {
 					return false; // a project being closed has not lost its files
+				}
+				if (d.getKind() == IResourceDelta.ADDED
+						&& (r instanceof org.eclipse.core.resources.IFolder || r.getName().toLowerCase().endsWith(".sql"))) {
+					added[0] = true;
 				}
 				if (r instanceof IFile && d.getKind() == IResourceDelta.REMOVED) {
 					boolean moved = (d.getFlags() & IResourceDelta.MOVED_TO) != 0;
@@ -61,10 +66,42 @@ public final class ResourceSync implements IResourceChangeListener {
 		} catch (CoreException e) {
 			return;
 		}
+		if (added[0]) {
+			scheduleImport(800);
+		}
 		Display display = PlatformUI.getWorkbench().getDisplay();
 		if (!changes.isEmpty() && !display.isDisposed()) {
 			display.asyncExec(() -> apply(changes)); // one pass for the whole operation
 		}
+	}
+
+	private static boolean importQueued;
+
+	/** Lists scripts and folders that appeared in Scripts in the panel (debounced; edits the panel only). */
+	public static void scheduleImport(int delayMs) {
+		if (!PlatformUI.isWorkbenchRunning()) {
+			return;
+		}
+		Display display = PlatformUI.getWorkbench().getDisplay();
+		display.asyncExec(() -> {
+			if (importQueued || display.isDisposed()) {
+				return;
+			}
+			importQueued = true;
+			display.timerExec(delayMs, () -> {
+				importQueued = false;
+				if (!PlatformUI.isWorkbenchRunning() || PlatformUI.getWorkbench().isClosing()) {
+					return;
+				}
+				int n = com.abapblog.verticaltabs.workspace.DiskSync
+						.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+				NodesFactory nodes = TreeContentProvider.getNodesFactory();
+				if (n > 0 && nodes != null) {
+					nodes.syncStructure();
+					TreeContentProvider.refreshTree();
+				}
+			});
+		});
 	}
 
 	private static void apply(Map<IPath, IFile> changes) {

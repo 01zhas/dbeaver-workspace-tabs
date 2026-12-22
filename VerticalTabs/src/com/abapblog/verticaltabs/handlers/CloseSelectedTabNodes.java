@@ -60,9 +60,11 @@ public class CloseSelectedTabNodes implements IHandler {
 				addScripts((ITreeNode) selectedNode, editorReferencesToClose);
 			}
 		}
-		for (String id : foldersToDelete) {
-			WorkspaceService.get().model().deleteFolder(id);
-		}
+		DiskSyncUi.sync(() -> {
+			for (String id : foldersToDelete) {
+				WorkspaceService.get().model().deleteFolder(id);
+			}
+		});
 		if (editorReferencesToClose.size() > 0)
 			CloseEditor.closeEditors(
 					editorReferencesToClose.toArray(new IEditorReference[editorReferencesToClose.size()]));

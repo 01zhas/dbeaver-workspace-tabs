@@ -117,7 +117,8 @@ public class TreeDragAndDrop implements DragSourceListener, DropTargetListener {
 		if (t == null || !valid(t)) {
 			return;
 		}
-		WorkspaceService.get().model().move(items(), t.container(), t.index());
+		com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(
+				() -> WorkspaceService.get().model().move(items(), t.container(), t.index()));
 	}
 
 	private boolean valid(Target t) {
