@@ -231,6 +231,8 @@
                style="push"
                tooltip="Bring back archived folders and scripts (turn on Show archived to see them)">
             <visibleWhen>
+               <and>
+                  <test property="com.abapblog.verticaltabs.propertyTester.ArchivedShown" value="true"/>
                <with variable="activeMenuSelection">
                   <count value="+"/>
                   <iterate ifEmpty="false" operator="and">
@@ -241,6 +243,7 @@
                      </or>
                   </iterate>
                </with>
+                           </and>
             </visibleWhen>
          </command>
          <command
@@ -909,6 +912,16 @@
             id="com.abapblog.verticaltabs.propertyTester.IsVirtualElement"
             namespace="com.abapblog.verticaltabs.propertyTester"
             properties="IsVirtualElement"
+            type="java.lang.Object">
+      </propertyTester>
+   </extension>
+   <extension
+         point="org.eclipse.core.expressions.propertyTesters">
+      <propertyTester
+            class="com.abapblog.verticaltabs.propertyTester.ArchivedShown"
+            id="com.abapblog.verticaltabs.propertyTester.ArchivedShown"
+            namespace="com.abapblog.verticaltabs.propertyTester"
+            properties="ArchivedShown"
             type="java.lang.Object">
       </propertyTester>
    </extension>

@@ -13,6 +13,9 @@ public final class CloseEditor {
 		IWorkbenchWindow workbenchWindow = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
 		IWorkbenchPage page = workbenchWindow.getActivePage();
 		page.closeEditors(new IEditorReference[] { editorReference }, true);
+		if (java.util.Arrays.asList(page.getEditorReferences()).contains(editorReference)) {
+			return; // the user cancelled the save prompt: the editor stays open and so does its row
+		}
 		TreeContentProvider.removeClosedTab(editorReference);
 	}
 
