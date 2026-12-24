@@ -46,15 +46,20 @@ public final class ResourceSync implements IResourceChangeListener {
 		}
 		Map<IPath, IFile> changes = new LinkedHashMap<>(); // old path -> new file, or null when deleted
 		boolean[] added = { false };
+		List<IFile> fresh = new ArrayList<>();
 		try {
 			delta.accept(d -> {
 				IResource r = d.getResource();
 				if (r instanceof IProject && d.getKind() == IResourceDelta.CHANGED && (d.getFlags() & IResourceDelta.OPEN) != 0) {
 					return false; // a project being closed has not lost its files
 				}
-				if (d.getKind() == IResourceDelta.ADDED
+				if ((d.getKind() == IResourceDelta.ADDED || d.getKind() == IResourceDelta.REMOVED)
 						&& (r instanceof org.eclipse.core.resources.IFolder || r.getName().toLowerCase().endsWith(".sql"))) {
 					added[0] = true;
+				}
+				if (r instanceof IFile f && d.getKind() == IResourceDelta.ADDED && (d.getFlags() & IResourceDelta.MOVED_FROM) == 0
+						&& (d.getFlags() & IResourceDelta.COPIED_FROM) == 0) {
+					fresh.add(f);
 				}
 				if (r instanceof IFile && d.getKind() == IResourceDelta.REMOVED) {
 					boolean moved = (d.getFlags() & IResourceDelta.MOVED_TO) != 0;
@@ -66,12 +71,82 @@ public final class ResourceSync implements IResourceChangeListener {
 		} catch (CoreException e) {
 			return;
 		}
+		pairRenames(changes, fresh);
+		fresh.forEach(com.abapblog.verticaltabs.workspace.NewScriptFiler::offer);
 		if (added[0]) {
-			scheduleImport(800);
+			scheduleImport(300);
 		}
 		Display display = PlatformUI.getWorkbench().getDisplay();
 		if (!changes.isEmpty() && !display.isDisposed()) {
 			display.asyncExec(() -> apply(changes)); // one pass for the whole operation
+		}
+	}
+
+	/**
+	 * A folder renamed or a file moved outside DBeaver arrives as removed plus added files. Pair them, so the script
+	 * keeps its place, pin and alias in the panel and its connection (DBeaver stores that by path and moves it here).
+	 */
+	private static void pairRenames(Map<IPath, IFile> changes, List<IFile> fresh) {
+		List<String> removed = new ArrayList<>();
+		for (var e : changes.entrySet()) {
+			if (e.getValue() == null && e.getKey().getFileExtension() != null
+					&& e.getKey().getFileExtension().equalsIgnoreCase("sql")) {
+				removed.add(e.getKey().toString());
+			}
+		}
+		List<String> added = new ArrayList<>();
+		for (IFile f : fresh) {
+			if ("sql".equalsIgnoreCase(f.getFileExtension())) {
+				added.add(f.getFullPath().toString());
+			}
+		}
+		if (removed.isEmpty() || added.isEmpty()) {
+			return;
+		}
+		Map<String, String> pairs = com.abapblog.verticaltabs.workspace.RenamePairing.pair(removed, added);
+		pairs.forEach((from, to) -> {
+			IFile target = ResourcesPlugin.getWorkspace().getRoot().getFile(new org.eclipse.core.runtime.Path(to));
+			changes.put(new org.eclipse.core.runtime.Path(from), target);
+			fresh.remove(target);
+			moveBinding(from, to);
+			followActiveProject(from, to);
+		});
+	}
+
+	/** New name of the active project when its folder was renamed outside DBeaver; applied after the next import. */
+	private static volatile String renamedActive;
+
+	private static void followActiveProject(String from, String to) {
+		try {
+			var root = com.abapblog.verticaltabs.workspace.DiskSync.scriptsRoot();
+			String active = com.abapblog.verticaltabs.workspace.NewScript.activeFolder();
+			if (root == null || active == null) {
+				return;
+			}
+			var model = com.abapblog.verticaltabs.workspace.WorkspaceService.get().model();
+			int n = root.getFullPath().segmentCount();
+			var f = new org.eclipse.core.runtime.Path(from);
+			var t = new org.eclipse.core.runtime.Path(to);
+			if (f.segmentCount() > n + 1 && t.segmentCount() > n + 1 && root.getFullPath().isPrefixOf(f)
+					&& root.getFullPath().isPrefixOf(t) && f.segment(n).equals(
+							com.abapblog.verticaltabs.workspace.DiskSync.diskName(model.pathOf(active).get(0)))
+					&& !f.segment(n).equals(t.segment(n))) {
+				renamedActive = t.segment(n);
+			}
+		} catch (LinkageError | RuntimeException e) {
+			// not DBeaver: nothing to follow
+		}
+	}
+
+	private static void moveBinding(String from, String to) {
+		try {
+			var project = org.jkiss.dbeaver.runtime.DBWorkbench.getPlatform().getWorkspace().getActiveProject();
+			if (project != null) {
+				project.moveResourceProperties(new org.eclipse.core.runtime.Path(from).removeFirstSegments(1).toString(),
+						new org.eclipse.core.runtime.Path(to).removeFirstSegments(1).toString());
+			}
+		} catch (LinkageError | RuntimeException e) {
+			// no DBeaver, or no binding to move
 		}
 	}
 
@@ -95,6 +170,18 @@ public final class ResourceSync implements IResourceChangeListener {
 				}
 				int n = com.abapblog.verticaltabs.workspace.DiskSync
 						.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+				String renamed = renamedActive;
+				if (renamed != null) {
+					renamedActive = null;
+					var m = WorkspaceService.get().model();
+					for (var i : m.childrenOf(com.abapblog.verticaltabs.workspace.WorkspaceModel.ROOT)) {
+						if (i.kind() == com.abapblog.verticaltabs.workspace.WorkspaceModel.Kind.FOLDER
+								&& com.abapblog.verticaltabs.workspace.DiskSync.diskName(m.folder(i.id()).name())
+										.equals(renamed)) {
+							com.abapblog.verticaltabs.workspace.NewScript.setActiveFolder(i.id());
+						}
+					}
+				}
 				NodesFactory nodes = TreeContentProvider.getNodesFactory();
 				if (n > 0 && nodes != null) {
 					nodes.syncStructure();

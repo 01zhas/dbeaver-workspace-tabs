@@ -89,6 +89,7 @@ public final class WorkspaceService {
 		org.eclipse.core.resources.ResourcesPlugin.getWorkspace().addResourceChangeListener(resourceSync,
 				org.eclipse.core.resources.IResourceChangeEvent.POST_CHANGE);
 		com.abapblog.verticaltabs.tree.ResourceSync.scheduleImport(3000); // scripts found in Scripts subfolders
+		ScriptsWatcher.start();
 	}
 
 	public WorkspaceModel model() {
