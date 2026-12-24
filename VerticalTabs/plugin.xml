@@ -21,6 +21,17 @@
          point="org.eclipse.ui.menus">
       <menuContribution
             allPopups="false"
+            locationURI="toolbar:org.eclipse.ui.main.toolbar">
+         <toolbar
+               id="com.abapblog.verticaltabs.toolbar.project">
+            <control
+                  class="com.abapblog.verticaltabs.views.ProjectSwitcher"
+                  id="com.abapblog.verticaltabs.projectSwitcher">
+            </control>
+         </toolbar>
+      </menuContribution>
+      <menuContribution
+            allPopups="false"
             locationURI="toolbar:com.abapblog.verticaltabs.view">
          <command
                commandId="com.abapblog.verticaltabs.commands.newFolder"
@@ -150,14 +161,60 @@
          </command>
          <command
                commandId="com.abapblog.verticaltabs.commands.newScriptWithConnection"
-               label="New script with connection..."
+               label="New script with connection…"
                style="push">
          </command>
-         <separator name="scriptSeparator" visible="true"/>
+         <separator name="projectSeparator" visible="true"/>
+         <command
+                  commandId="com.abapblog.verticaltabs.commands.activateFolder"
+                  label="Activate (work only on it)"
+                  style="push"
+                  tooltip="Open this folder's scripts and close the editors of all other folders. Scripts stay in the panel; unsaved text asks first">
+               <visibleWhen>
+                  <with variable="activeMenuSelection">
+                     <count value="1"/>
+                     <iterate ifEmpty="false" operator="and">
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                     </iterate>
+                  </with>
+               </visibleWhen>
+            </command>
+         <command
+                  commandId="com.abapblog.verticaltabs.commands.closeFolderEditors"
+                  label="Put aside (close its editors)"
+                  style="push"
+                  tooltip="Close the open editors of the folder. The scripts stay listed here; nothing is deleted">
+               <visibleWhen>
+                  <with variable="activeMenuSelection">
+                     <count value="+"/>
+                     <iterate ifEmpty="false" operator="and">
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                     </iterate>
+                  </with>
+               </visibleWhen>
+            </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.closeSelected"
+               icon="icons/notification-close.png"
+               label="Close"
+               style="push">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <or>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.ProjectNode"/>
+                     </or>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
+         <separator name="editSeparator" visible="true"/>
          <command
                commandId="com.abapblog.verticaltabs.commands.renameGroup"
                icon="icons/rename.gif"
-               label="Rename"
+               label="Rename (F2)"
                style="push"
                tooltip="Rename Group">
             <visibleWhen>
@@ -176,37 +233,39 @@
             </visibleWhen>
          </command>
          <command
-               commandId="com.abapblog.verticaltabs.commands.closeSelected"
-               icon="icons/notification-close.png"
-               label="Close (script stays in the panel)"
-               style="push">
-            <visibleWhen>
-               <with variable="activeMenuSelection">
-                  <count value="+"/>
-                  <iterate ifEmpty="false" operator="and">
-                     <or>
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.ProjectNode"/>
-                     </or>
-                  </iterate>
-               </with>
-            </visibleWhen>
-         </command>
+                  commandId="com.abapblog.verticaltabs.commands.newFolder"
+                  label="New folder"
+                  style="push">
+            </command>
          <command
-               commandId="com.abapblog.verticaltabs.commands.closeSelected"
-               label="Remove from panel" tooltip="Drop the row; the file is not deleted"
-               style="push">
-            <visibleWhen>
-               <with variable="activeMenuSelection">
-                  <count value="+"/>
-                  <iterate ifEmpty="false" operator="and">
-                     <or>
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.ClosedTabNode"/>
-                     </or>
-                  </iterate>
-               </with>
-            </visibleWhen>
-         </command>
+                  commandId="com.abapblog.verticaltabs.commands.newFolderWithSelection"
+                  label="New folder from selected scripts"
+                  style="push">
+               <visibleWhen>
+                  <with variable="activeMenuSelection">
+                     <count value="+"/>
+                     <iterate ifEmpty="false" operator="and">
+                        <or>
+                           <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                           <instanceof value="com.abapblog.verticaltabs.tree.nodes.ClosedTabNode"/>
+                        </or>
+                     </iterate>
+                  </with>
+               </visibleWhen>
+            </command>
+         <command
+                  commandId="com.abapblog.verticaltabs.commands.folderColor"
+                  label="Color…"
+                  style="push">
+               <visibleWhen>
+                  <with variable="activeMenuSelection">
+                     <count value="+"/>
+                     <iterate ifEmpty="false" operator="and">
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                     </iterate>
+                  </with>
+               </visibleWhen>
+            </command>
          <command
                commandId="com.abapblog.verticaltabs.commands.archive"
                label="Archive"
@@ -246,296 +305,8 @@
                            </and>
             </visibleWhen>
          </command>
+         <separator name="copySeparator" visible="true"/>
          <command
-               commandId="com.abapblog.verticaltabs.commands.deleteScripts"
-               label="Delete script file..."
-               style="push"
-               tooltip="Delete the script file from disk after confirmation">
-            <visibleWhen>
-               <with variable="activeMenuSelection">
-                  <count value="+"/>
-                  <iterate ifEmpty="false" operator="and">
-                     <or>
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.ClosedTabNode"/>
-                     </or>
-                  </iterate>
-               </with>
-            </visibleWhen>
-         </command>
-         <separator name="folderSeparator" visible="true"/>
-         <menu id="com.abapblog.verticaltabs.menu.folder" label="Folder">
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.newFolder"
-                  label="New folder"
-                  style="push">
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.newFolderWithSelection"
-                  label="New folder from selected scripts"
-                  style="push">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="+"/>
-                     <iterate ifEmpty="false" operator="and">
-                        <or>
-                           <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
-                           <instanceof value="com.abapblog.verticaltabs.tree.nodes.ClosedTabNode"/>
-                        </or>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.moveToTopLevel"
-                  label="Move to top level"
-                  style="push">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="+"/>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.folderColor"
-                  label="Folder color..."
-                  style="push">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="+"/>
-                     <iterate ifEmpty="false" operator="and">
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.clearFolderColor"
-                  label="Clear folder color"
-                  style="push">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="+"/>
-                     <iterate ifEmpty="false" operator="and">
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.ungroup"
-                  icon="icons/ungroup.gif"
-                  label="Delete folder (keeps scripts)"
-                  style="push"
-                  tooltip="Delete the folder; its scripts stay open and move up one level">
-               <visibleWhen>
-                  <with
-                        variable="activeMenuSelection">
-                     <count
-                           value="+">
-                     </count>
-                     <iterate
-                           ifEmpty="false"
-                           operator="and">
-                        <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.GroupNode">
-                        </instanceof>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-         </menu>
-         <menu id="com.abapblog.verticaltabs.menu.disk" label="Scripts folder">
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.syncFolderToDisk"
-                  label="Move files to match folders"
-                  style="push"
-                  tooltip="Move the files of these scripts into Scripts subfolders named like their panel folders">
-            </command>
-         </menu>
-         <menu id="com.abapblog.verticaltabs.menu.editors" label="Folder editors">
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.activateFolder"
-                  label="Activate folder (work only on it)"
-                  style="push"
-                  tooltip="Open this folder's scripts and close the editors of all other folders. Scripts stay in the panel; unsaved text asks first">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="1"/>
-                     <iterate ifEmpty="false" operator="and">
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.closeFolderEditors"
-                  label="Close editors (keep in panel)"
-                  style="push"
-                  tooltip="Close the open editors of the folder. The scripts stay listed here; nothing is deleted">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="+"/>
-                     <iterate ifEmpty="false" operator="and">
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.openFolderEditors"
-                  label="Open editors"
-                  style="push"
-                  tooltip="Reopen the closed scripts of the folder">
-               <visibleWhen>
-                  <with variable="activeMenuSelection">
-                     <count value="+"/>
-                     <iterate ifEmpty="false" operator="and">
-                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.OpenAll"
-                  label="Open All"
-                  style="push"
-                  tooltip="Open All">
-               <visibleWhen>
-                  <with
-                        variable="activeMenuSelection">
-                     <count
-                           value="+">
-                     </count>
-                      <iterate
-                           ifEmpty="false"
-                           operator="or">
-                           <or><and>
-                        <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.GroupNode">
-
-                        </instanceof></and><and>
-                                             <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.ProjectNode">
-                        </instanceof></and>
-                        </or>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-         </menu>
-         <menu id="com.abapblog.verticaltabs.menu.pins" label="Pins">
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.PinAll"
-                  icon="icons/pin_view.png"
-                  label="Pin All"
-                  style="push"
-                  tooltip="Pin All">
-               <visibleWhen>
-                  <with
-                        variable="activeMenuSelection">
-                     <count
-                           value="+">
-                     </count>
-                     <iterate
-                           ifEmpty="false"
-                           operator="or">
-                        <or>
-                           <and>
-                              <instanceof
-                                    value="com.abapblog.verticaltabs.tree.nodes.GroupNode">
-                              </instanceof>
-                           </and>
-                           <and>
-                              <instanceof
-                                    value="com.abapblog.verticaltabs.tree.nodes.ProjectNode">
-                              </instanceof>
-                           </and>
-                        </or>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.PinAndCloseAll"
-                  icon="icons/pin_view.png"
-                  label="Pin and Close All"
-                  style="push"
-                  tooltip="Pin and Close All">
-                  <visibleWhen>
-                  <with
-                        variable="activeMenuSelection">
-                     <count
-                           value="+">
-                     </count>
-                     <iterate
-                           ifEmpty="false"
-                           operator="or">
-                           <or><and>
-                        <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.GroupNode">
-
-                        </instanceof></and><and>
-                                             <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.ProjectNode">
-                        </instanceof></and>
-                        </or>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.UnpinAll"
-                  label="Unpin All"
-                  style="push"
-                  tooltip="Unpin All">
-                   <visibleWhen>
-                  <with
-                        variable="activeMenuSelection">
-                     <count
-                           value="+">
-                     </count>
-                      <iterate
-                           ifEmpty="false"
-                           operator="or">
-                           <or><and>
-                        <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.GroupNode">
-
-                        </instanceof></and><and>
-                                             <instanceof
-                              value="com.abapblog.verticaltabs.tree.nodes.ProjectNode">
-                        </instanceof></and>
-                        </or>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-         </menu>
-         <menu id="com.abapblog.verticaltabs.menu.copy" label="Copy and reveal">
-            <command
-                  commandId="com.abapblog.verticaltabs.commands.CopyName"
-                  label="Copy name"
-                  style="push">
-               <visibleWhen>
-                  <with
-                        variable="activeMenuSelection">
-                     <count
-                           value="+">
-                     </count>
-                     <iterate
-                           ifEmpty="false"
-                           operator="and">
-                        <or>
-                           <instanceof
-                                 value="com.abapblog.verticaltabs.tree.nodes.TabNode">
-                           </instanceof>
-                        </or>
-                     </iterate>
-                  </with>
-               </visibleWhen>
-            </command>
-            <command
                   commandId="com.abapblog.verticaltabs.commands.CopyPath"
                   label="Copy path"
                   style="push">
@@ -561,9 +332,9 @@
                   </with>
                </visibleWhen>
             </command>
-            <command
+         <command
                   commandId="com.abapblog.verticaltabs.commands.OpenContainingFolderInExplorer"
-                  label="Open containing folder"
+                  label="Show in file manager"
                   style="push">
                <visibleWhen>
                <test
@@ -587,7 +358,25 @@
                   </with>
                </visibleWhen>
             </command>
-         </menu>
+         <separator name="deleteSeparator" visible="true"/>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.deleteScripts"
+               label="Delete..."
+               style="push"
+               tooltip="Delete the selected folders and scripts from disk after confirmation (Del)">
+            <visibleWhen>
+               <with variable="activeMenuSelection">
+                  <count value="+"/>
+                  <iterate ifEmpty="false" operator="and">
+                     <or>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.TabNode"/>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.GroupNode"/>
+                        <instanceof value="com.abapblog.verticaltabs.tree.nodes.ClosedTabNode"/>
+                     </or>
+                  </iterate>
+               </with>
+            </visibleWhen>
+         </command>
       </menuContribution>
       <menuContribution
             allPopups="false"
@@ -885,7 +674,7 @@
             sequence="M1+M2+Z">
       </key>
       <key
-            commandId="com.abapblog.verticaltabs.commands.closeSelected"
+            commandId="com.abapblog.verticaltabs.commands.deleteScripts"
             contextId="com.abapblog.verticaltabs.view.context"
             schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
             sequence="DELETE">

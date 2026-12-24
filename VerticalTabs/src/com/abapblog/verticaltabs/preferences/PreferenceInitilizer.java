@@ -25,6 +25,7 @@ public class PreferenceInitilizer extends AbstractPreferenceInitializer {
 		store.setDefault(PreferenceConstants.SHOW_ONLY_DIRTY_EDITORS, false);
 		store.setDefault(PreferenceConstants.LING_WITH_PROJECT, false);
 		store.setDefault(PreferenceConstants.HOVER_ENABLED, true);
+		store.setDefault(PreferenceConstants.FILE_NEW_SCRIPTS, true);
 		store.setDefault(PreferenceConstants.HOVER_DELAY_MS, 500);
 		store.setDefault(PreferenceConstants.HOVER_LINES, 8);
 		initializeColumnVisibilityAndSorting(store);

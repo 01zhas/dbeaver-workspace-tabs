@@ -90,17 +90,52 @@ public final class DiskSync {
 	 */
 	public static int importFromDisk(Predicate<String> isOpen) {
 		IFolder root = scriptsRoot();
-		if (root == null || !root.exists()) {
-			return 0;
+		if (root == null || !root.exists() || pending.get() > 0) {
+			return 0; // a move started from the panel is still running: reading the disk now would undo it
 		}
 		WorkspaceModel m = WorkspaceService.get().model();
 		int[] added = { 0 };
 		try {
+			seen.clear();
 			walk(m, root, WorkspaceModel.ROOT, isOpen, added, 0);
+			added[0] += pruneGhosts(m, root);
 		} catch (CoreException e) {
 			// a folder that cannot be read is skipped
 		}
 		return added[0];
+	}
+
+	/** Moves started from the panel that have not finished. */
+	private static final java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger();
+	/** Panel folders that were found on disk by the last pass or an earlier one. */
+	private static final Set<String> seen = new LinkedHashSet<>();
+	private static final Set<String> everSeen = new LinkedHashSet<>();
+
+	/**
+	 * Drops panel folders that were on disk and are gone now (deleted or renamed outside the panel) when nothing is in
+	 * them. Folders that were never on disk (older versions, not yet mirrored) are left alone.
+	 */
+	private static int pruneGhosts(WorkspaceModel m, IFolder root) {
+		everSeen.addAll(seen);
+		int n = 0;
+		for (String id : new ArrayList<>(everSeen)) {
+			if (!m.hasFolder(id)) {
+				everSeen.remove(id);
+			} else if (!seen.contains(id) && emptyTree(m, id) && m.deleteFolder(id)) {
+				everSeen.remove(id);
+				n++;
+			}
+		}
+		return n;
+	}
+
+	private static boolean emptyTree(WorkspaceModel m, String folder) {
+		for (WorkspaceModel.Item i : m.childrenOf(folder)) {
+			if (i.kind() != WorkspaceModel.Kind.FOLDER || !emptyTree(m, i.id())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static void walk(WorkspaceModel m, IFolder dir, String parent, Predicate<String> isOpen, int[] added,
@@ -117,15 +152,12 @@ public final class DiskSync {
 			if (member instanceof IFolder sub) {
 				String id = folderFor(m, parent, sub.getName());
 				if (id == null) {
-					if (!hasNewScripts(m, sub, 0)) {
-						continue; // empty, or its scripts already sit in other panel folders: no phantom folder
-					}
-					id = m.createFolder(parent, sub.getName());
+					id = m.createFolder(parent, sub.getName()); // empty folders too: the panel mirrors the disk
 					added[0]++;
 				}
+				seen.add(id);
 				walk(m, sub, id, isOpen, added, depth + 1);
-			} else if (member instanceof IFile file && !WorkspaceModel.ROOT.equals(parent)
-					&& file.getName().toLowerCase().endsWith(".sql")) {
+			} else if (member instanceof IFile file && file.getName().toLowerCase().endsWith(".sql")) {
 				String key = EditorKey.FILE + file.getFullPath();
 				WorkspaceModel.TabInfo t = m.tab(key);
 				if (t == null) {
@@ -133,40 +165,24 @@ public final class DiskSync {
 					if (!isOpen.test(key)) {
 						closed.add(key);
 					}
-				} else if (WorkspaceModel.ROOT.equals(t.container()) && !t.pinned()) {
-					toMove.add(WorkspaceModel.Item.tab(key));
+				} else if (!parent.equals(t.container())) {
+					toMove.add(WorkspaceModel.Item.tab(key)); // the file's place on disk wins
 				}
 			}
 		}
 		if (!toMove.isEmpty()) {
 			m.move(toMove, parent, -1);
+			for (var item : toMove) {
+				WorkspaceModel.TabInfo t = m.tab(item.id());
+				if (t != null && !parent.equals(t.container())) {
+					added[0]--; // a move the model refused (for example into an archived folder) is not counted
+				}
+			}
 			for (String key : closed) {
 				m.setClosed(key, true);
 			}
 			added[0] += toMove.size();
 		}
-	}
-
-	private static boolean hasNewScripts(WorkspaceModel m, IFolder dir, int depth) throws CoreException {
-		if (depth > 8) {
-			return false;
-		}
-		for (IResource member : dir.members()) {
-			if (member.getName().startsWith(".")) {
-				continue;
-			}
-			if (member instanceof IFolder sub) {
-				if (hasNewScripts(m, sub, depth + 1)) {
-					return true;
-				}
-			} else if (member instanceof IFile file && file.getName().toLowerCase().endsWith(".sql")) {
-				WorkspaceModel.TabInfo t = m.tab(EditorKey.FILE + file.getFullPath());
-				if (t == null || (WorkspaceModel.ROOT.equals(t.container()) && !t.pinned())) {
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 
 	private static String folderFor(WorkspaceModel m, String parent, String diskName) {
@@ -225,8 +241,11 @@ public final class DiskSync {
 	public static <T> T syncAfter(java.util.function.Supplier<T> change, Predicate<String> isDirty) {
 		WorkspaceModel m = WorkspaceService.get().model();
 		Map<String, String> before = snapshot(m);
+		Set<String> foldersBefore = folderPaths(m);
 		T result = change.get();
 		Map<String, String> after = snapshot(m);
+		Set<String> foldersAfter = folderPaths(m);
+		mirrorFolders(foldersBefore, foldersAfter);
 		List<String> changed = new ArrayList<>();
 		for (var e : after.entrySet()) {
 			String old = before.get(e.getKey());
@@ -236,6 +255,65 @@ public final class DiskSync {
 		}
 		reconcile(changed, isDirty);
 		return result;
+	}
+
+	/** Disk paths (below Scripts, "/" separated) of all panel folders. */
+	private static Set<String> folderPaths(WorkspaceModel m) {
+		Set<String> s = new LinkedHashSet<>();
+		for (WorkspaceModel.Folder f : m.folders()) {
+			s.add(String.join("/", diskPath(m, f.id())));
+		}
+		return s;
+	}
+
+	/** A folder made in the panel is made on disk; one that left the panel is removed from disk when it is empty. */
+	private static void mirrorFolders(Set<String> before, Set<String> after) {
+		IFolder root = scriptsRoot();
+		if (root == null || before.equals(after)) {
+			return;
+		}
+		try {
+			for (String p : after) {
+				if (!before.contains(p) && !p.isEmpty()) {
+					mkdirs(root, root.getFolder(new Path(p)));
+				}
+			}
+		} catch (CoreException e) {
+			// the panel keeps the folder; the next pass tells
+		}
+		Set<IContainer> gone = new LinkedHashSet<>();
+		for (String p : before) {
+			if (!after.contains(p) && !p.isEmpty()) {
+				gone.add(root.getFolder(new Path(p)));
+			}
+		}
+		cleanup(root, gone);
+	}
+
+	private static void mkdirs(IFolder root, IFolder f) throws CoreException {
+		if (f.exists() || f.equals(root)) {
+			return;
+		}
+		if (f.getParent() instanceof IFolder pf) {
+			mkdirs(root, pf);
+		}
+		f.create(true, true, null);
+	}
+
+	/** The name, or "name (2).sql" and so on when the folder already has it: a move never overwrites. */
+	static String uniqueName(IContainer dir, String name) {
+		if (dir.findMember(name) == null) {
+			return name;
+		}
+		int dot = name.lastIndexOf('.');
+		String base = dot > 0 ? name.substring(0, dot) : name;
+		String ext = dot > 0 ? name.substring(dot) : "";
+		for (int i = 2;; i++) {
+			String n = base + " (" + i + ")" + ext;
+			if (dir.findMember(n) == null) {
+				return n;
+			}
+		}
 	}
 
 	/** Moves the files of the given scripts into the directories their panel folders stand for. */
@@ -283,28 +361,27 @@ public final class DiskSync {
 					if (target.equals(file.getParent())) {
 						continue;
 					}
-					if (target.findMember(file.getName()) != null) {
-						skipped.add(file.getName() + " (name taken in " + target.getName() + ")");
-						continue;
-					}
+					String name = uniqueName(target, file.getName());
 					sources.add(file.getParent());
-					file.move(target.getFullPath().append(file.getName()), IResource.KEEP_HISTORY, monitor);
+					file.move(target.getFullPath().append(name), IResource.KEEP_HISTORY, monitor);
 				}
 				cleanup(root, sources);
 				return Status.OK_STATUS;
 			}
 		};
 		job.setUser(false);
+		pending.incrementAndGet();
 		job.addJobChangeListener(new org.eclipse.core.runtime.jobs.JobChangeAdapter() {
 			@Override
 			public void done(org.eclipse.core.runtime.jobs.IJobChangeEvent event) {
+				pending.decrementAndGet();
+				com.abapblog.verticaltabs.tree.ResourceSync.scheduleImport(1500); // after DBeaver rebinds the moved scripts
 				if (!skipped.isEmpty() && org.eclipse.ui.PlatformUI.isWorkbenchRunning()) {
 					Display d = org.eclipse.ui.PlatformUI.getWorkbench().getDisplay();
 					d.asyncExec(() -> MessageDialog.openInformation(d.getActiveShell(), "Scripts not moved on disk",
 							"These scripts moved in the panel but their files stay where they are:\n\n"
 									+ String.join("\n", skipped.subList(0, Math.min(10, skipped.size())))
-									+ "\n\nA name already exists in the target folder, or the script has unsaved text."
-									+ " Save or rename it, then use \"Move files to match folders\" on the folder."));
+									+ "\n\nSave the script, then move it again."));
 				}
 			}
 		});

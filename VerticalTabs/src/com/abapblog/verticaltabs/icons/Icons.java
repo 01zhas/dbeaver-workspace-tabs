@@ -50,6 +50,53 @@ public class Icons {
 		return img;
 	}
 
+	private static final String[] PALETTE = { "#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899", "#14B8A6", "#EF4444",
+			"#6366F1" };
+
+	/** The tile colour of a project: its folder colour, else one picked from its name (stable). */
+	public static String projectColor(String name, String folderColor) {
+		return folderColor != null ? folderColor : PALETTE[Math.floorMod(name.toLowerCase().hashCode(), PALETTE.length)];
+	}
+
+	/** Project icon: a rounded tile in the project colour with its first letter; a green dot marks the active one. */
+	public static Image getProject(String name, String hex, boolean active) {
+		String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+		String key = "project:" + letter + hex + active;
+		Image img = registry.get(key);
+		if (img == null) {
+			org.eclipse.swt.widgets.Display d = org.eclipse.swt.widgets.Display.getDefault();
+			org.eclipse.swt.graphics.Color c = new org.eclipse.swt.graphics.Color(d, Integer.parseInt(hex.substring(1, 3), 16),
+					Integer.parseInt(hex.substring(3, 5), 16), Integer.parseInt(hex.substring(5, 7), 16));
+			org.eclipse.swt.graphics.Color white = new org.eclipse.swt.graphics.Color(d, 255, 255, 255);
+			org.eclipse.swt.graphics.Color green = new org.eclipse.swt.graphics.Color(d, 34, 197, 94);
+			img = new Image(d, 16, 16);
+			org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(img);
+			gc.setAdvanced(true);
+			gc.setAntialias(org.eclipse.swt.SWT.ON);
+			gc.setTextAntialias(org.eclipse.swt.SWT.ON);
+			gc.setBackground(c);
+			gc.fillRoundRectangle(0, 0, 16, 16, 5, 5);
+			gc.setForeground(white);
+			org.eclipse.swt.graphics.Font f = new org.eclipse.swt.graphics.Font(d, "Sans", 8, org.eclipse.swt.SWT.BOLD);
+			gc.setFont(f);
+			org.eclipse.swt.graphics.Point e = gc.textExtent(letter);
+			gc.drawText(letter, (16 - e.x) / 2, (16 - e.y) / 2, true);
+			f.dispose();
+			if (active) {
+				gc.setBackground(white);
+				gc.fillOval(9, 9, 7, 7);
+				gc.setBackground(green);
+				gc.fillOval(10, 10, 5, 5);
+			}
+			gc.dispose();
+			c.dispose();
+			white.dispose();
+			green.dispose();
+			registry.put(key, img);
+		}
+		return img;
+	}
+
 	private static final java.util.Map<Image, Image> STABLE = java.util.Collections
 			.synchronizedMap(new java.util.WeakHashMap<>());
 

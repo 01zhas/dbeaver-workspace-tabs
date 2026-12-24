@@ -25,6 +25,53 @@ public final class NewScript {
 
 	public static void setActiveFolder(String folderId) {
 		activeFolder = folderId;
+		WorkspaceService ws = WorkspaceService.get();
+		if (ws != null && folderId != null && ws.model().hasFolder(folderId)) {
+			prefs().put(ACTIVE_KEY, String.join("/", ws.model().pathOf(folderId)));
+		}
+		listeners.forEach(Runnable::run);
+	}
+
+	private static final String ACTIVE_KEY = "activeProject";
+	private static final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	public static void addActiveListener(Runnable r) {
+		listeners.add(r);
+	}
+
+	public static void removeActiveListener(Runnable r) {
+		listeners.remove(r);
+	}
+
+	private static org.eclipse.core.runtime.preferences.IEclipsePreferences prefs() {
+		return org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.abapblog.verticaltabs");
+	}
+
+	/** Folder id of the active project: the one chosen last, also from an earlier session; null when none. */
+	public static String activeFolder() {
+		WorkspaceModel m = WorkspaceService.get().model();
+		if (activeFolder != null && m.hasFolder(activeFolder)) {
+			return activeFolder;
+		}
+		String saved = prefs().get(ACTIVE_KEY, null);
+		if (saved != null) {
+			String parent = WorkspaceModel.ROOT;
+			for (String name : saved.split("/")) {
+				String next = null;
+				for (WorkspaceModel.Item i : m.childrenOf(parent)) {
+					if (i.kind() == WorkspaceModel.Kind.FOLDER && m.folder(i.id()).name().equals(name)) {
+						next = i.id();
+					}
+				}
+				if (next == null) {
+					return null;
+				}
+				parent = next;
+			}
+			activeFolder = parent;
+			return parent;
+		}
+		return null;
 	}
 
 	/**
@@ -36,8 +83,9 @@ public final class NewScript {
 		if (folder != null && !WorkspaceModel.ROOT.equals(folder) && m.hasFolder(folder)) {
 			return folder;
 		}
-		if (activeFolder != null && m.hasFolder(activeFolder) && !m.folder(activeFolder).archived()) {
-			return activeFolder;
+		String active = activeFolder();
+		if (active != null && !m.folder(active).archived()) {
+			return active;
 		}
 		List<WorkspaceModel.Folder> existing = new ArrayList<>();
 		for (WorkspaceModel.Folder f : m.folders()) {
@@ -220,6 +268,7 @@ public final class NewScript {
 		}
 
 		static void open(org.jkiss.dbeaver.model.DBPDataSourceContainer ds, String folder) throws Exception {
+			NewScriptFiler.ownCreation();
 			var ctx = new org.jkiss.dbeaver.ui.editors.sql.handlers.SQLNavigatorContext(ds, null);
 			var file = org.jkiss.dbeaver.ui.editors.sql.handlers.SQLEditorHandlerOpenEditor.openNewEditor(ctx,
 					diskFolder(folder));

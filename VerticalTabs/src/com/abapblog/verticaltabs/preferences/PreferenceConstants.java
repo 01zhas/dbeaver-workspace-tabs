@@ -26,6 +26,8 @@ public class PreferenceConstants {
 	public static final String SHOW_ONLY_DIRTY_EDITORS = "ShowOnlyDirtyEditors";
 	public static final String LING_WITH_PROJECT = "LinkWithProject";
 	public static final String HOVER_ENABLED = "HoverPreviewEnabled";
+	/** A script DBeaver creates in a connection folder is moved into the active project. */
+	public static final String FILE_NEW_SCRIPTS = "FileNewScriptsInActiveProject";
 	public static final String HOVER_DELAY_MS = "HoverPreviewDelayMs";
 	public static final String HOVER_LINES = "HoverPreviewLines";
 	public static final String COLUMN_VISIBILITY_NAME_DESCRIPTION = "ColumnVisibilityNameDescription";

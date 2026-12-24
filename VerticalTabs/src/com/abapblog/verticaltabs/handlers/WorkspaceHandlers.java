@@ -298,7 +298,12 @@ public final class WorkspaceHandlers {
 			if (target == null) {
 				return null;
 			}
-			String id = target.getFolderId();
+			activate(target.getFolderId());
+			return null;
+		}
+
+		/** Makes a folder the active project: every other folder's editors close, this one's open. */
+		public static void activate(String id) {
 			List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> others = new ArrayList<>();
 			for (String key : new ArrayList<>(model().tabKeys())) {
 				var info = model().tab(key);
@@ -320,7 +325,6 @@ public final class WorkspaceHandlers {
 				collect(fresh, rows, true);
 				openRows(rows);
 			}
-			return null;
 		}
 	}
 
@@ -393,8 +397,21 @@ public final class WorkspaceHandlers {
 			List<String> keys = new ArrayList<>();
 			List<String> names = new ArrayList<>();
 			List<org.eclipse.ui.IEditorReference> refs = new ArrayList<>();
+			List<String> folders = new ArrayList<>();
+			List<Object> targets = new ArrayList<>(java.util.Arrays.asList(selection().toArray()));
 			for (Object o : selection().toArray()) {
+				if (o instanceof GroupNode g) {
+					folders.add(g.getFolderId());
+					List<com.abapblog.verticaltabs.tree.nodes.ITreeNode> rows = new ArrayList<>();
+					collect(g, rows, false);
+					targets.addAll(rows);
+				}
+			}
+			for (Object o : targets) {
 				String key = o instanceof TabNode t ? t.getKey() : o instanceof ClosedTabNode c ? c.getKey() : null;
+				if (key != null && keys.contains(key)) {
+					continue;
+				}
 				var file = key == null ? null : ClosedTabNode.fileOf(key);
 				if (file == null) {
 					continue;
@@ -405,23 +422,49 @@ public final class WorkspaceHandlers {
 					refs.add(t.getEditorReference());
 				}
 			}
-			if (keys.isEmpty()) {
+			if (keys.isEmpty() && folders.isEmpty()) {
 				return null;
 			}
 			String shown = names.size() > 8 ? String.join("\n", names.subList(0, 8)) + "\n... +" + (names.size() - 8)
 					: String.join("\n", names);
 			var shell = VTView.getTreeViewer().getTree().getShell();
 			boolean yes = new org.eclipse.jface.dialogs.MessageDialog(shell, "Delete script files", null,
-					"Delete " + keys.size() + " script file(s) from disk? This cannot be undone.\n\n" + shown,
+					(folders.isEmpty() ? "" : "Delete " + folders.size() + " folder(s) and ")
+							+ (folders.isEmpty() ? "Delete " : "") + keys.size()
+							+ " script file(s) from disk? This cannot be undone.\n\n" + shown,
 					org.eclipse.jface.dialogs.MessageDialog.WARNING, new String[] { "Delete", "Cancel" }, 1).open() == 0;
 			if (!yes) {
 				return null;
 			}
 			deleteFiles(keys, refs, shell);
+			for (String id : folders) {
+				if (model().hasFolder(id) && !hasScripts(id)) {
+					DiskSyncUi.sync(() -> deleteTree(id)); // the empty directories go with it
+				}
+			}
 			TreeContentProvider.getNodesFactory().syncStructure();
 			TreeContentProvider.refreshTree();
 			return null;
 		}
+	}
+
+	/** Removes a folder with its (script-less) subfolders, deepest first, so nothing is lifted to the parent. */
+	private static boolean deleteTree(String folder) {
+		for (Item i : new ArrayList<>(model().childrenOf(folder))) {
+			if (i.kind() == WorkspaceModel.Kind.FOLDER) {
+				deleteTree(i.id());
+			}
+		}
+		return model().deleteFolder(folder);
+	}
+
+	private static boolean hasScripts(String folder) {
+		for (Item i : model().childrenOf(folder)) {
+			if (i.kind() != WorkspaceModel.Kind.FOLDER || hasScripts(i.id())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Moves the files of the selected folders' scripts (or the selected scripts) into the matching Scripts subfolders. */

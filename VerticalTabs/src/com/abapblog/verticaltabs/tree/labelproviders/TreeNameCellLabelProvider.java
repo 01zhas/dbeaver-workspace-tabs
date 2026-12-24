@@ -24,6 +24,7 @@ import com.abapblog.verticaltabs.tree.nodes.TabNode;
 import com.abapblog.verticaltabs.workspace.SearchIndex.Field;
 import com.abapblog.verticaltabs.workspace.SearchIndex.Match;
 import com.abapblog.verticaltabs.workspace.SearchIndex.Range;
+import com.abapblog.verticaltabs.workspace.NewScript;
 import com.abapblog.verticaltabs.workspace.WorkspaceModel;
 import com.abapblog.verticaltabs.workspace.WorkspaceService;
 
@@ -79,8 +80,16 @@ public class TreeNameCellLabelProvider extends StyledCellLabelProvider {
 	}
 
 	private static org.eclipse.swt.graphics.Image imageOf(ITreeNode node) {
-		if (node instanceof GroupNode g && g.getColor() != null) {
-			return Icons.getColoredFolder(g.getColor());
+		if (node instanceof GroupNode g) {
+			WorkspaceModel m = WorkspaceService.get().model();
+			if (m.hasFolder(g.getFolderId()) && WorkspaceModel.ROOT.equals(m.folder(g.getFolderId()).parent())) {
+				String name = m.folder(g.getFolderId()).name();
+				return Icons.getProject(name, Icons.projectColor(name, g.getColor()),
+						g.getFolderId().equals(NewScript.activeFolder()));
+			}
+			if (g.getColor() != null) {
+				return Icons.getColoredFolder(g.getColor());
+			}
 		}
 		return node.getImage();
 	}
@@ -135,6 +144,10 @@ public class TreeNameCellLabelProvider extends StyledCellLabelProvider {
 						&& model.isArchived(WorkspaceModel.Item.tab(c.getKey()));
 		if (archived) {
 			out.append("  archived", StyledString.QUALIFIER_STYLER);
+		}
+		if (node instanceof GroupNode g && g.getFolderId().equals(NewScript.activeFolder())
+				&& model.hasFolder(g.getFolderId()) && WorkspaceModel.ROOT.equals(model.folder(g.getFolderId()).parent())) {
+			out.append("  active", StyledString.COUNTER_STYLER);
 		}
 		if (node instanceof com.abapblog.verticaltabs.tree.nodes.ClosedTabNode) {
 			out.append("  closed", StyledString.QUALIFIER_STYLER);

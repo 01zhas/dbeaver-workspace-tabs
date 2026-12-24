@@ -46,15 +46,20 @@ public final class ResourceSync implements IResourceChangeListener {
 		}
 		Map<IPath, IFile> changes = new LinkedHashMap<>(); // old path -> new file, or null when deleted
 		boolean[] added = { false };
+		List<IFile> fresh = new ArrayList<>();
 		try {
 			delta.accept(d -> {
 				IResource r = d.getResource();
 				if (r instanceof IProject && d.getKind() == IResourceDelta.CHANGED && (d.getFlags() & IResourceDelta.OPEN) != 0) {
 					return false; // a project being closed has not lost its files
 				}
-				if (d.getKind() == IResourceDelta.ADDED
+				if ((d.getKind() == IResourceDelta.ADDED || d.getKind() == IResourceDelta.REMOVED)
 						&& (r instanceof org.eclipse.core.resources.IFolder || r.getName().toLowerCase().endsWith(".sql"))) {
 					added[0] = true;
+				}
+				if (r instanceof IFile f && d.getKind() == IResourceDelta.ADDED && (d.getFlags() & IResourceDelta.MOVED_FROM) == 0
+						&& (d.getFlags() & IResourceDelta.COPIED_FROM) == 0) {
+					fresh.add(f);
 				}
 				if (r instanceof IFile && d.getKind() == IResourceDelta.REMOVED) {
 					boolean moved = (d.getFlags() & IResourceDelta.MOVED_TO) != 0;
@@ -66,8 +71,9 @@ public final class ResourceSync implements IResourceChangeListener {
 		} catch (CoreException e) {
 			return;
 		}
+		fresh.forEach(com.abapblog.verticaltabs.workspace.NewScriptFiler::offer);
 		if (added[0]) {
-			scheduleImport(800);
+			scheduleImport(300);
 		}
 		Display display = PlatformUI.getWorkbench().getDisplay();
 		if (!changes.isEmpty() && !display.isDisposed()) {

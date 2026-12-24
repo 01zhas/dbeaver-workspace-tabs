@@ -39,6 +39,10 @@ public class MainPage extends FieldEditorPreferencePage implements IWorkbenchPre
 		addField(new BooleanFieldEditor(PreferenceConstants.SELECT_ACTIVE_TAB_IN_TREE,
 				"&Select active tab in tree and expand its parent", getFieldEditorParent()));
 
+		addField(new BooleanFieldEditor(PreferenceConstants.FILE_NEW_SCRIPTS,
+				"&New scripts go into the active project (moved from DBeaver's connection folder)",
+				getFieldEditorParent()));
+
 		addField(new BooleanFieldEditor(PreferenceConstants.HOVER_ENABLED, "Show &SQL preview when hovering a script",
 				getFieldEditorParent()));
 		org.eclipse.jface.preference.IntegerFieldEditor delay = new org.eclipse.jface.preference.IntegerFieldEditor(
