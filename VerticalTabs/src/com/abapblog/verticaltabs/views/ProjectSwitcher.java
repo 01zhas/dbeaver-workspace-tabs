@@ -107,11 +107,15 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 			if (i.kind() != WorkspaceModel.Kind.FOLDER || m.folder(i.id()).archived()) {
 				continue;
 			}
-			MenuItem mi = new MenuItem(menu, SWT.RADIO);
-			mi.setText(m.folder(i.id()).name());
-			mi.setSelection(i.id().equals(active));
+			MenuItem mi = new MenuItem(menu, SWT.PUSH);
+			String name = m.folder(i.id()).name();
+			mi.setText(name);
+			// the tile of the project; the active one carries the green dot
+			mi.setImage(com.abapblog.verticaltabs.icons.Icons.getProject(name,
+					com.abapblog.verticaltabs.icons.Icons.projectColor(name, m.folder(i.id()).color()),
+					i.id().equals(active)));
 			mi.addListener(SWT.Selection, e -> {
-				if (mi.getSelection() && !i.id().equals(NewScript.activeFolder())) {
+				if (!i.id().equals(NewScript.activeFolder())) {
 					try {
 						WorkspaceHandlers.ActivateFolder.activate(i.id());
 					} catch (RuntimeException ex) {

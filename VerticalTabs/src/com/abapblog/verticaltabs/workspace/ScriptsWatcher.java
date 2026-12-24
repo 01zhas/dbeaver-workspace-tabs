@@ -15,6 +15,9 @@ import org.eclipse.ui.PlatformUI;
  */
 public final class ScriptsWatcher {
 	private static final long PERIOD_MS = 4000;
+	private static final long MAX_PERIOD_MS = 60000;
+	/** Next wait: a slow refresh (big or network folder) is repeated less often, so it never keeps the disk busy. */
+	private static volatile long period = PERIOD_MS;
 	private static volatile boolean running;
 
 	private ScriptsWatcher() {
@@ -38,9 +41,12 @@ public final class ScriptsWatcher {
 					d.syncExec(() -> front[0] = d.getActiveShell() != null);
 				}
 				if (front[0]) {
+					long t = System.nanoTime();
 					refreshNow();
+					long ms = (System.nanoTime() - t) / 1_000_000;
+					period = Math.min(MAX_PERIOD_MS, Math.max(PERIOD_MS, ms * 10));
 				}
-				schedule(PERIOD_MS);
+				schedule(period);
 				return Status.OK_STATUS;
 			}
 		};

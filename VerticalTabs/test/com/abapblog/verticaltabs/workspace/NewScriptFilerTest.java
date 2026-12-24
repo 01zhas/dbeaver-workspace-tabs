@@ -36,4 +36,15 @@ class NewScriptFilerTest {
 		assertNull(NewScriptFiler.targetDir(ROOT, "/Other/pg/S.sql", 0, "Sales", true));
 		assertNull(NewScriptFiler.targetDir(ROOT, "/General/ScriptsX/S.sql", 0, "Sales", true));
 	}
+
+	@Test
+	void folderNamesAreSafeOnWindows() {
+		assertEquals("_con", DiskSync.diskName("con"));
+		assertEquals("_nul.txt", DiskSync.diskName("nul.txt"));
+		assertEquals("Reports", DiskSync.diskName("Reports. "));
+		assertEquals("a_b", DiskSync.diskName("a:b"));
+		assertEquals("_", DiskSync.diskName(".."));
+		assertEquals("Отчёты 2026", DiskSync.diskName("Отчёты 2026"));
+		assertEquals("console", DiskSync.diskName("console"));
+	}
 }

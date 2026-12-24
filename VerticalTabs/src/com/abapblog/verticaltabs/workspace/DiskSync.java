@@ -59,10 +59,19 @@ public final class DiskSync {
 		}
 	}
 
-	/** A folder name usable as a directory name. */
+	private static final java.util.regex.Pattern WINDOWS_RESERVED = java.util.regex.Pattern
+			.compile("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
+
+	/** A folder name usable as a directory name on Windows, macOS and Linux. */
 	public static String diskName(String name) {
-		String n = name.replaceAll("[\\\\/:*?\"<>|\\u0000]", "_").trim();
-		return n.isEmpty() || n.equals(".") || n.equals("..") ? "_" : n;
+		String n = name.replaceAll("[\\\\/:*?\"<>|\\u0000-\\u001f]", "_").trim();
+		while (n.endsWith(".")) { // Windows drops trailing dots and spaces
+			n = n.substring(0, n.length() - 1).trim();
+		}
+		if (n.isEmpty() || n.equals(".") || n.equals("..")) {
+			return "_";
+		}
+		return WINDOWS_RESERVED.matcher(n).matches() ? "_" + n : n;
 	}
 
 	/** Path below Scripts that mirrors a panel folder; empty for the top level. */

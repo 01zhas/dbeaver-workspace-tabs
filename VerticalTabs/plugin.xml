@@ -87,6 +87,11 @@
                label="Show archived"
                style="toggle">
          </command>
+         <command
+               commandId="com.abapblog.verticaltabs.commands.restoreDeleted"
+               label="Restore deleted scripts..."
+               style="push">
+         </command>
          <separator
                name="filterSeparator"
                visible="true">
@@ -559,6 +564,12 @@
             defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$RedoOrganize"
             id="com.abapblog.verticaltabs.commands.redoOrganize"
             name="Redo organization">
+      </command>
+      <command
+            category="com.abapblog.verticaltabs.commands.category"
+            defaultHandler="com.abapblog.verticaltabs.handlers.WorkspaceHandlers$RestoreDeleted"
+            id="com.abapblog.verticaltabs.commands.restoreDeleted"
+            name="Restore deleted scripts">
       </command>
       <command
             defaultHandler="com.abapblog.verticaltabs.handlers.ReportIssue"

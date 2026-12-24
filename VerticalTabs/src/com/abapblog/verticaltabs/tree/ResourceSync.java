@@ -71,6 +71,7 @@ public final class ResourceSync implements IResourceChangeListener {
 		} catch (CoreException e) {
 			return;
 		}
+		pairRenames(changes, fresh);
 		fresh.forEach(com.abapblog.verticaltabs.workspace.NewScriptFiler::offer);
 		if (added[0]) {
 			scheduleImport(300);
@@ -78,6 +79,48 @@ public final class ResourceSync implements IResourceChangeListener {
 		Display display = PlatformUI.getWorkbench().getDisplay();
 		if (!changes.isEmpty() && !display.isDisposed()) {
 			display.asyncExec(() -> apply(changes)); // one pass for the whole operation
+		}
+	}
+
+	/**
+	 * A folder renamed or a file moved outside DBeaver arrives as removed plus added files. Pair them, so the script
+	 * keeps its place, pin and alias in the panel and its connection (DBeaver stores that by path and moves it here).
+	 */
+	private static void pairRenames(Map<IPath, IFile> changes, List<IFile> fresh) {
+		List<String> removed = new ArrayList<>();
+		for (var e : changes.entrySet()) {
+			if (e.getValue() == null && e.getKey().getFileExtension() != null
+					&& e.getKey().getFileExtension().equalsIgnoreCase("sql")) {
+				removed.add(e.getKey().toString());
+			}
+		}
+		List<String> added = new ArrayList<>();
+		for (IFile f : fresh) {
+			if ("sql".equalsIgnoreCase(f.getFileExtension())) {
+				added.add(f.getFullPath().toString());
+			}
+		}
+		if (removed.isEmpty() || added.isEmpty()) {
+			return;
+		}
+		Map<String, String> pairs = com.abapblog.verticaltabs.workspace.RenamePairing.pair(removed, added);
+		pairs.forEach((from, to) -> {
+			IFile target = ResourcesPlugin.getWorkspace().getRoot().getFile(new org.eclipse.core.runtime.Path(to));
+			changes.put(new org.eclipse.core.runtime.Path(from), target);
+			fresh.remove(target);
+			moveBinding(from, to);
+		});
+	}
+
+	private static void moveBinding(String from, String to) {
+		try {
+			var project = org.jkiss.dbeaver.runtime.DBWorkbench.getPlatform().getWorkspace().getActiveProject();
+			if (project != null) {
+				project.moveResourceProperties(new org.eclipse.core.runtime.Path(from).removeFirstSegments(1).toString(),
+						new org.eclipse.core.runtime.Path(to).removeFirstSegments(1).toString());
+			}
+		} catch (LinkageError | RuntimeException e) {
+			// no DBeaver, or no binding to move
 		}
 	}
 
