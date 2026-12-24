@@ -109,7 +109,33 @@ public final class ResourceSync implements IResourceChangeListener {
 			changes.put(new org.eclipse.core.runtime.Path(from), target);
 			fresh.remove(target);
 			moveBinding(from, to);
+			followActiveProject(from, to);
 		});
+	}
+
+	/** New name of the active project when its folder was renamed outside DBeaver; applied after the next import. */
+	private static volatile String renamedActive;
+
+	private static void followActiveProject(String from, String to) {
+		try {
+			var root = com.abapblog.verticaltabs.workspace.DiskSync.scriptsRoot();
+			String active = com.abapblog.verticaltabs.workspace.NewScript.activeFolder();
+			if (root == null || active == null) {
+				return;
+			}
+			var model = com.abapblog.verticaltabs.workspace.WorkspaceService.get().model();
+			int n = root.getFullPath().segmentCount();
+			var f = new org.eclipse.core.runtime.Path(from);
+			var t = new org.eclipse.core.runtime.Path(to);
+			if (f.segmentCount() > n + 1 && t.segmentCount() > n + 1 && root.getFullPath().isPrefixOf(f)
+					&& root.getFullPath().isPrefixOf(t) && f.segment(n).equals(
+							com.abapblog.verticaltabs.workspace.DiskSync.diskName(model.pathOf(active).get(0)))
+					&& !f.segment(n).equals(t.segment(n))) {
+				renamedActive = t.segment(n);
+			}
+		} catch (LinkageError | RuntimeException e) {
+			// not DBeaver: nothing to follow
+		}
 	}
 
 	private static void moveBinding(String from, String to) {
@@ -144,6 +170,18 @@ public final class ResourceSync implements IResourceChangeListener {
 				}
 				int n = com.abapblog.verticaltabs.workspace.DiskSync
 						.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+				String renamed = renamedActive;
+				if (renamed != null) {
+					renamedActive = null;
+					var m = WorkspaceService.get().model();
+					for (var i : m.childrenOf(com.abapblog.verticaltabs.workspace.WorkspaceModel.ROOT)) {
+						if (i.kind() == com.abapblog.verticaltabs.workspace.WorkspaceModel.Kind.FOLDER
+								&& com.abapblog.verticaltabs.workspace.DiskSync.diskName(m.folder(i.id()).name())
+										.equals(renamed)) {
+							com.abapblog.verticaltabs.workspace.NewScript.setActiveFolder(i.id());
+						}
+					}
+				}
 				NodesFactory nodes = TreeContentProvider.getNodesFactory();
 				if (n > 0 && nodes != null) {
 					nodes.syncStructure();

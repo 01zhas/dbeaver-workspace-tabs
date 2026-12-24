@@ -473,7 +473,12 @@ public final class WorkspaceHandlers {
 						public String getText(Object o) {
 							return ((com.abapblog.verticaltabs.workspace.ScriptTrash.Entry) o).label();
 						}
-					}, "Choose scripts to restore to their folders:");
+					}, "Choose scripts to restore to their folders:") {
+				@Override
+				protected org.eclipse.swt.graphics.Point getInitialSize() {
+					return new org.eclipse.swt.graphics.Point(640, 420);
+				}
+			};
 			dialog.setTitle("Restore deleted scripts");
 			if (dialog.open() != org.eclipse.jface.window.Window.OK) {
 				return null;
