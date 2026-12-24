@@ -4,11 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.widgets.Combo;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.graphics.GC;
+import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.ui.menus.WorkbenchWindowControlContribution;
 
 import com.abapblog.verticaltabs.handlers.WorkspaceHandlers;
@@ -21,34 +25,42 @@ import com.abapblog.verticaltabs.workspace.WorkspaceService;
  * folder of Scripts. Choosing one does what a double click on it in the panel does.
  */
 public class ProjectSwitcher extends WorkbenchWindowControlContribution {
-	private Combo combo;
+	private static final String TIP = "Active project (top-level folder of Scripts)";
+	private Canvas bar;
+	private String text = "No project";
+	private org.eclipse.swt.graphics.Image icon;
+	private boolean hover;
 	private final List<String> ids = new ArrayList<>();
 	private WorkspaceModel.Listener modelListener;
 	private Runnable activeListener;
 
 	@Override
 	protected Control createControl(Composite parent) {
-		Composite box = new Composite(parent, SWT.NONE);
-		GridLayout layout = new GridLayout(1, false);
-		layout.marginWidth = 2;
-		layout.marginHeight = 0;
-		box.setLayout(layout);
-		combo = new Combo(box, SWT.READ_ONLY | SWT.DROP_DOWN);
-		combo.setToolTipText("Active project (top-level folder of Scripts)");
-		combo.setLayoutData(new org.eclipse.swt.layout.GridData(150, SWT.DEFAULT));
-		combo.addListener(SWT.Selection, e -> {
-			int i = combo.getSelectionIndex();
-			if (i > 0 && i < ids.size() && !ids.get(i).equals(NewScript.activeFolder())) {
-				try {
-					WorkspaceHandlers.ActivateFolder.activate(ids.get(i));
-				} catch (RuntimeException ex) {
-					com.abapblog.verticaltabs.Activator.getDefault().getLog().error("Switch project failed: " + ex, ex);
-				}
+		bar = new Canvas(parent, SWT.DOUBLE_BUFFERED) {
+			@Override
+			public Point computeSize(int wHint, int hHint, boolean changed) {
+				GC gc = new GC(this);
+				gc.setFont(getDisplay().getSystemFont());
+				Point e = gc.textExtent(text);
+				gc.dispose();
+				return new Point(6 + 16 + 6 + e.x + 8 + 10 + 6, Math.max(22, e.y + 6));
 			}
+		};
+		bar.setToolTipText(TIP);
+		bar.setCursor(bar.getDisplay().getSystemCursor(SWT.CURSOR_HAND));
+		bar.addPaintListener(e -> paint(e.gc));
+		bar.addListener(SWT.MouseDown, e -> showMenu());
+		bar.addListener(SWT.MouseEnter, e -> {
+			hover = true;
+			bar.redraw();
+		});
+		bar.addListener(SWT.MouseExit, e -> {
+			hover = false;
+			bar.redraw();
 		});
 		refresh();
 		WorkspaceModel model = WorkspaceService.get().model();
-		Display d = combo.getDisplay();
+		Display d = bar.getDisplay();
 		modelListener = (affected, structural) -> {
 			if (structural) {
 				d.asyncExec(this::refresh);
@@ -57,31 +69,87 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		activeListener = () -> d.asyncExec(this::refresh);
 		model.addListener(modelListener);
 		NewScript.addActiveListener(activeListener);
-		combo.addDisposeListener(e -> {
+		bar.addDisposeListener(e -> {
 			model.removeListener(modelListener);
 			NewScript.removeActiveListener(activeListener);
 		});
-		return box;
+		return bar;
+	}
+
+	private void paint(GC gc) {
+		Point size = bar.getSize();
+		Display d = bar.getDisplay();
+		gc.setAntialias(SWT.ON);
+		gc.setTextAntialias(SWT.ON);
+		if (hover) {
+			gc.setBackground(d.getSystemColor(SWT.COLOR_WIDGET_LIGHT_SHADOW));
+			gc.setAlpha(90);
+			gc.fillRoundRectangle(0, 1, size.x, size.y - 2, 6, 6);
+			gc.setAlpha(255);
+		}
+		gc.setFont(d.getSystemFont());
+		Point e = gc.textExtent(text);
+		if (icon != null) {
+			gc.drawImage(icon, 6, (size.y - 16) / 2);
+		}
+		gc.setForeground(d.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND));
+		gc.drawText(text, 6 + 16 + 6, (size.y - e.y) / 2, true);
+		int ax = 6 + 16 + 6 + e.x + 8, ay = size.y / 2 - 1;
+		gc.setBackground(d.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND));
+		gc.fillPolygon(new int[] { ax, ay - 1, ax + 10, ay - 1, ax + 5, ay + 5 });
+	}
+
+	private void showMenu() {
+		WorkspaceModel m = WorkspaceService.get().model();
+		Menu menu = new Menu(bar);
+		String active = NewScript.activeFolder();
+		for (WorkspaceModel.Item i : m.childrenOf(WorkspaceModel.ROOT)) {
+			if (i.kind() != WorkspaceModel.Kind.FOLDER || m.folder(i.id()).archived()) {
+				continue;
+			}
+			MenuItem mi = new MenuItem(menu, SWT.RADIO);
+			mi.setText(m.folder(i.id()).name());
+			mi.setSelection(i.id().equals(active));
+			mi.addListener(SWT.Selection, e -> {
+				if (mi.getSelection() && !i.id().equals(NewScript.activeFolder())) {
+					try {
+						WorkspaceHandlers.ActivateFolder.activate(i.id());
+					} catch (RuntimeException ex) {
+						com.abapblog.verticaltabs.Activator.getDefault().getLog().error("Switch project failed: " + ex, ex);
+					}
+				}
+			});
+		}
+		if (menu.getItemCount() == 0) {
+			MenuItem none = new MenuItem(menu, SWT.PUSH);
+			none.setText("No projects yet: create a folder in the panel");
+			none.setEnabled(false);
+		}
+		bar.setToolTipText(null); // a tooltip would cover the top of the list
+		menu.addListener(SWT.Hide, e -> {
+			bar.setToolTipText(TIP);
+			bar.getDisplay().asyncExec(menu::dispose);
+		});
+		menu.setLocation(bar.toDisplay(0, bar.getSize().y));
+		menu.setVisible(true);
 	}
 
 	private void refresh() {
-		if (combo == null || combo.isDisposed()) {
+		if (bar == null || bar.isDisposed()) {
 			return;
 		}
 		WorkspaceModel m = WorkspaceService.get().model();
-		ids.clear();
-		List<String> names = new ArrayList<>();
-		ids.add(""); // first entry: no project chosen (a read-only combo cannot show free text)
-		names.add("No project");
-		for (WorkspaceModel.Item i : m.childrenOf(WorkspaceModel.ROOT)) {
-			if (i.kind() == WorkspaceModel.Kind.FOLDER && !m.folder(i.id()).archived()) {
-				ids.add(i.id());
-				names.add(m.folder(i.id()).name());
-			}
+		String active = NewScript.activeFolder();
+		if (active != null && m.hasFolder(active)) {
+			String name = m.folder(active).name();
+			text = name;
+			icon = com.abapblog.verticaltabs.icons.Icons.getProject(name,
+					com.abapblog.verticaltabs.icons.Icons.projectColor(name, m.folder(active).color()), false);
+		} else {
+			text = "No project";
+			icon = null;
 		}
-		combo.setItems(names.toArray(new String[0]));
-		int sel = ids.indexOf(NewScript.activeFolder());
-		combo.select(Math.max(sel, 0));
-		combo.getParent().getParent().layout(true);
+		bar.getParent().layout(true, true);
+		bar.redraw();
 	}
 }

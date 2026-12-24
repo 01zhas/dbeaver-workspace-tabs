@@ -42,6 +42,32 @@ public final class NewScriptFiler {
 		return dir.equals(target) || dir.startsWith(target + "/") ? null : target;
 	}
 
+	/** True when an editor of the workbench is open on the file (DBeaver opens a script it creates at once). */
+	private static boolean hasEditor(IFile file) {
+		if (!org.eclipse.ui.PlatformUI.isWorkbenchRunning()) {
+			return false;
+		}
+		boolean[] found = { false };
+		org.eclipse.swt.widgets.Display d = org.eclipse.ui.PlatformUI.getWorkbench().getDisplay();
+		d.syncExec(() -> {
+			for (var w : org.eclipse.ui.PlatformUI.getWorkbench().getWorkbenchWindows()) {
+				for (var p : w.getPages()) {
+					for (var ref : p.getEditorReferences()) {
+						try {
+							if (ref.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput in
+									&& in.getFile().equals(file)) {
+								found[0] = true;
+							}
+						} catch (org.eclipse.ui.PartInitException e) {
+							// not loaded: not ours
+						}
+					}
+				}
+			}
+		});
+		return found[0];
+	}
+
 	/** Called for a file that appeared (not moved in). Schedules the move when the rule says so. */
 	public static void offer(IFile file) {
 		try {
@@ -66,8 +92,9 @@ public final class NewScriptFiler {
 			new WorkspaceJob("File new script in the active project") {
 				@Override
 				public IStatus runInWorkspace(IProgressMonitor monitor) throws CoreException {
-					if (!file.exists() || file.getLocation().toFile().length() != 0) {
-						return Status.OK_STATUS; // the user already typed: it is theirs where it is
+					if (!file.exists() || file.getLocation().toFile().length() != 0 || !hasEditor(file)) {
+						// the user already typed, or nobody opened it (a file added from outside): it stays
+						return Status.OK_STATUS;
 					}
 					IFolder dir = root;
 					for (String seg : activePath.split("/")) {
@@ -80,7 +107,7 @@ public final class NewScriptFiler {
 					file.move(dir.getFullPath().append(name), IResource.KEEP_HISTORY, monitor);
 					return Status.OK_STATUS;
 				}
-			}.schedule(400);
+			}.schedule(1500);
 		} catch (LinkageError | RuntimeException e) {
 			// no DBeaver, or no Scripts folder: nothing to do
 		}

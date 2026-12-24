@@ -51,6 +51,10 @@ public final class NewScript {
 	public static String activeFolder() {
 		WorkspaceModel m = WorkspaceService.get().model();
 		if (activeFolder != null && m.hasFolder(activeFolder)) {
+			String path = String.join("/", m.pathOf(activeFolder));
+			if (!path.equals(prefs().get(ACTIVE_KEY, null))) {
+				prefs().put(ACTIVE_KEY, path); // the project was renamed in the panel: remember the new name
+			}
 			return activeFolder;
 		}
 		String saved = prefs().get(ACTIVE_KEY, null);
