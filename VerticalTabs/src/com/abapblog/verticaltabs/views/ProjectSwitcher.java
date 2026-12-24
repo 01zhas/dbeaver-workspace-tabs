@@ -38,7 +38,7 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		combo.setLayoutData(new org.eclipse.swt.layout.GridData(150, SWT.DEFAULT));
 		combo.addListener(SWT.Selection, e -> {
 			int i = combo.getSelectionIndex();
-			if (i >= 0 && i < ids.size() && !ids.get(i).equals(NewScript.activeFolder())) {
+			if (i > 0 && i < ids.size() && !ids.get(i).equals(NewScript.activeFolder())) {
 				try {
 					WorkspaceHandlers.ActivateFolder.activate(ids.get(i));
 				} catch (RuntimeException ex) {
@@ -71,6 +71,8 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		WorkspaceModel m = WorkspaceService.get().model();
 		ids.clear();
 		List<String> names = new ArrayList<>();
+		ids.add(""); // first entry: no project chosen (a read-only combo cannot show free text)
+		names.add("No project");
 		for (WorkspaceModel.Item i : m.childrenOf(WorkspaceModel.ROOT)) {
 			if (i.kind() == WorkspaceModel.Kind.FOLDER && !m.folder(i.id()).archived()) {
 				ids.add(i.id());
@@ -79,11 +81,7 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		}
 		combo.setItems(names.toArray(new String[0]));
 		int sel = ids.indexOf(NewScript.activeFolder());
-		if (sel >= 0) {
-			combo.select(sel);
-		} else {
-			combo.setText("No project");
-		}
+		combo.select(Math.max(sel, 0));
 		combo.getParent().getParent().layout(true);
 	}
 }

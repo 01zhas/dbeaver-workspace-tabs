@@ -21,9 +21,10 @@
          point="org.eclipse.ui.menus">
       <menuContribution
             allPopups="false"
-            locationURI="toolbar:org.eclipse.ui.main.toolbar">
+            locationURI="toolbar:org.eclipse.ui.main.toolbar?before=additions">
          <toolbar
-               id="com.abapblog.verticaltabs.toolbar.project">
+               id="com.abapblog.verticaltabs.toolbar.project"
+               label="Active project">
             <control
                   class="com.abapblog.verticaltabs.views.ProjectSwitcher"
                   id="com.abapblog.verticaltabs.projectSwitcher">
