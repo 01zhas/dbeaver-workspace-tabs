@@ -276,4 +276,15 @@ class WorkspaceModelTest {
 		String nested = m.createFolder(sales, "Sales");
 		assertEquals("Sales", m.folder(nested).name(), "the same name one level down is another directory");
 	}
+
+	@Test
+	void numberingAFullLengthFolderNameTerminates() {
+		WorkspaceModel m = new WorkspaceModel();
+		String longName = "x".repeat(300);
+		String a = m.createFolder(WorkspaceModel.ROOT, longName);
+		String b = m.createFolder(WorkspaceModel.ROOT, longName);
+		assertNotEquals(a, b);
+		assertTrue(m.folder(b).name().endsWith(" (2)"));
+		assertTrue(m.folder(b).name().length() <= m.folder(a).name().length());
+	}
 }

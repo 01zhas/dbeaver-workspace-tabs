@@ -305,7 +305,8 @@ public final class WorkspaceModel {
 		// a folder is a directory below Scripts: a taken name (also by case) gets a number, never an existing folder
 		String base = clean;
 		for (int n = 2; siblingWithSameDiskName(parentId, clean, null) != null; n++) {
-			clean = base + " (" + n + ")";
+			String suffix = " (" + n + ")";
+			clean = base.substring(0, Math.min(base.length(), MAX_NAME - suffix.length())).stripTrailing() + suffix;
 		}
 		checkpoint("Create folder");
 		Folder f = new Folder(id, clean);
