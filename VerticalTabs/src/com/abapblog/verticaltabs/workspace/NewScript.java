@@ -153,7 +153,8 @@ public final class NewScript {
 		if (ask.open() != org.eclipse.jface.window.Window.OK) {
 			return null;
 		}
-		return m.createFolder(WorkspaceModel.ROOT, ask.getValue());
+		String same = m.siblingWithSameDiskName(WorkspaceModel.ROOT, ask.getValue(), null);
+		return same != null ? same : m.createFolder(WorkspaceModel.ROOT, ask.getValue()); // the user named an existing project
 	}
 
 	/** A folder name usable as a directory name. */

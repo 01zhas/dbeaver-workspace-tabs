@@ -1181,8 +1181,9 @@ final class Suite {
 			model().ensureTab(ku);
 			model().ensureTab(kl);
 			String up = model().createFolder(WorkspaceModel.ROOT, "CaseBox");
-			String lo = model().createFolder(WorkspaceModel.ROOT, "casebox");
-			check(up.equals(lo), "two panel folders for one directory");
+			String lo = model().siblingWithSameDiskName(WorkspaceModel.ROOT, "casebox", null);
+			check(up.equals(lo), "the panel does not see that 'casebox' is the folder 'CaseBox'");
+			check(!up.equals(model().createFolder(WorkspaceModel.ROOT, "casebox")), "a new folder took an existing one");
 			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(ku)), up, -1));
 			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
 			pump(400);

@@ -263,15 +263,17 @@ class WorkspaceModelTest {
 	void folderNamesAreUniqueByTheirDirectory() {
 		WorkspaceModel m = new WorkspaceModel();
 		String sales = m.createFolder(WorkspaceModel.ROOT, "Sales");
-		assertEquals(sales, m.createFolder(WorkspaceModel.ROOT, "sales"), "case only: the same directory, the same folder");
-		assertEquals(sales, m.createFolder(WorkspaceModel.ROOT, "SALES "), "a trailing space is not a name");
+		String second = m.createFolder(WorkspaceModel.ROOT, "sales");
+		assertNotEquals(sales, second, "a taken name never returns the existing folder");
+		assertEquals("sales (2)", m.folder(second).name(), "case only is the same directory: the new one is numbered");
+		assertEquals(sales, m.siblingWithSameDiskName(WorkspaceModel.ROOT, "SALES ", null));
 		String a = m.createFolder(WorkspaceModel.ROOT, "a:b");
-		assertEquals(a, m.createFolder(WorkspaceModel.ROOT, "a_b"), "':' becomes '_' on disk");
-		assertEquals(2, m.folders().size());
+		assertEquals("a_b (2)", m.folder(m.createFolder(WorkspaceModel.ROOT, "a_b")).name(), "':' becomes '_' on disk");
+		assertNotNull(a);
 		String other = m.createFolder(WorkspaceModel.ROOT, "Other");
 		assertFalse(m.renameFolder(other, "SALES"), "rename into a taken name is refused");
 		assertTrue(m.renameFolder(sales, "SALES"), "a folder may change the case of its own name");
 		String nested = m.createFolder(sales, "Sales");
-		assertNotEquals(sales, nested, "the same name one level down is another directory");
+		assertEquals("Sales", m.folder(nested).name(), "the same name one level down is another directory");
 	}
 }

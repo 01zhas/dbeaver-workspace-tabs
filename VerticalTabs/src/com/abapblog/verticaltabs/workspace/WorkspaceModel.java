@@ -302,9 +302,10 @@ public final class WorkspaceModel {
 		if (clean.isEmpty() || folders.containsKey(id)) {
 			throw new IllegalArgumentException("Invalid folder");
 		}
-		String same = siblingWithSameDiskName(parentId, clean, null);
-		if (same != null) {
-			return same; // the folder is the directory below Scripts: one name, one folder
+		// a folder is a directory below Scripts: a taken name (also by case) gets a number, never an existing folder
+		String base = clean;
+		for (int n = 2; siblingWithSameDiskName(parentId, clean, null) != null; n++) {
+			clean = base + " (" + n + ")";
 		}
 		checkpoint("Create folder");
 		Folder f = new Folder(id, clean);
