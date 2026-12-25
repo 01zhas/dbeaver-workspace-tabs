@@ -90,6 +90,24 @@ public final class WorkspaceService {
 				org.eclipse.core.resources.IResourceChangeEvent.POST_CHANGE);
 		com.abapblog.verticaltabs.tree.ResourceSync.scheduleImport(3000); // scripts found in Scripts subfolders
 		ScriptsWatcher.start();
+		installConsoleRescue(0);
+	}
+
+	/** Waits (a few seconds at most) for the workbench, then keeps the text of consoles that are closed. */
+	private static void installConsoleRescue(int attempt) {
+		org.eclipse.swt.widgets.Display d = org.eclipse.swt.widgets.Display.getDefault();
+		d.asyncExec(() -> {
+			if (org.eclipse.ui.PlatformUI.isWorkbenchRunning() && org.eclipse.ui.PlatformUI.getWorkbench()
+					.getWorkbenchWindowCount() > 0) {
+				try {
+					ConsoleRescue.install();
+				} catch (LinkageError | RuntimeException e) {
+					// no DBeaver: no consoles
+				}
+			} else if (attempt < 30) {
+				d.timerExec(1000, () -> installConsoleRescue(attempt + 1));
+			}
+		});
 	}
 
 	public WorkspaceModel model() {
