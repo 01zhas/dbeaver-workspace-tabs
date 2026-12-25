@@ -96,6 +96,12 @@ final class Suite {
 		} catch (IOException e) {
 			// nothing else to do
 		}
+		if (System.getenv("WORKSPACETABS_EXIT") != null) {
+			// no desktop tool answers DBeaver's exit prompt here: the workbench closes itself so that the editor layout
+			// and the plug-in state are saved (a killed DBeaver does not write them)
+			answerDialog("Exit DBeaver", null, "Yes,OK");
+			display.asyncExec(() -> PlatformUI.getWorkbench().close());
+		}
 	}
 
 	// ----------------------------------------------------------------- helpers
@@ -1141,7 +1147,9 @@ final class Suite {
 				check(at.exists(), "rapid_" + i + ".sql is not in " + want[i] + " on disk");
 				var t = model().tab(key(at));
 				check(t != null && model().folder(t.container()).name().equals(want[i]), "panel disagrees for rapid_" + i + ": " + (t == null ? "no row" : model().pathOf(t.container())));
-				check(new String(at.getContents().readAllBytes(), StandardCharsets.UTF_8).contains("rapid " + i), "content of rapid_" + i + " changed");
+				try (var in = at.getContents()) {
+					check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("rapid " + i), "content of rapid_" + i + " changed");
+				}
 			}
 		});
 
@@ -1224,7 +1232,11 @@ final class Suite {
 					if (text != null && text.isEmpty()) {
 						okWasEnabledWithEmptyName = isEnabled(sh, "OK");
 					}
-					if (!press(sh, button)) {
+					boolean pressed = false;
+					for (String label : button.split(",")) {
+						pressed = pressed || press(sh, label);
+					}
+					if (!pressed) {
 						sh.close();
 					}
 				} else {
@@ -1362,7 +1374,9 @@ final class Suite {
 			check(waitFor(() -> c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput, 8000), "console was not saved as a script: " + dialogsSeen);
 			IFile f = ((org.eclipse.ui.IFileEditorInput) c.getEditorInput()).getFile();
 			check(f.getFullPath().toString().endsWith("/Scripts/ConsProj/from_console.sql"), "wrong place: " + f.getFullPath());
-			check(f.exists() && new String(f.getContents().readAllBytes(), StandardCharsets.UTF_8).contains("three"), "text lost");
+			try (var in = f.getContents()) {
+				check(f.exists() && new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("three"), "text lost");
+			}
 			check(waitFor(() -> org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(f) == itDataSource(), 5000), "connection lost");
 			check(!c.isDirty(), "still dirty");
 			check(waitFor(() -> model().tab(key(f)) != null && proj[0].equals(model().tab(key(f)).container()), 5000), "row is not in the project");
@@ -1399,7 +1413,9 @@ final class Suite {
 			var entry = com.abapblog.verticaltabs.workspace.ScriptTrash.list().stream()
 					.filter(e -> e.file().getName().startsWith("Console")).findFirst().orElse(null);
 			check(entry != null, "no console entry in " + com.abapblog.verticaltabs.workspace.ScriptTrash.list());
-			check(new String(entry.file().getContents().readAllBytes(), StandardCharsets.UTF_8).contains("rescue-me"), "kept text differs");
+			try (var in = entry.file().getContents()) { // an open stream locks the file on Windows
+				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("rescue-me"), "kept text differs");
+			}
 			IFile back = com.abapblog.verticaltabs.workspace.ScriptTrash.restore(entry);
 			check(back != null && back.exists(), "restore failed: entry " + entry.file().getFullPath() + " original " + entry.originalPath()
 					+ " back=" + back + " entryStillThere=" + entry.file().exists());
@@ -2140,12 +2156,11 @@ final class Suite {
 	private void doubleClick(TreeItem row) {
 		Point p = middleOf(row);
 		if (robotInput()) {
+			log("info robot double click at " + p + ", display " + display.getBounds() + ", dpi " + display.getDPI() + ", row "
+					+ row.getText(0) + ", shell " + tree().getShell().getBounds() + ", active=" + (display.getActiveShell() == tree().getShell()));
 			robot(r -> {
 				r.mouseMove(p.x, p.y);
 				r.delay(300);
-				var at = java.awt.MouseInfo.getPointerInfo().getLocation();
-				log("info robot double click at " + p + ", pointer is at " + at + ", display " + display.getBounds()
-						+ ", dpi " + display.getDPI() + ", row " + row.getText(0));
 				for (int i = 0; i < 2; i++) {
 					r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
 					r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);

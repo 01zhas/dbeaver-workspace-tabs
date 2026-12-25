@@ -63,6 +63,7 @@ if [[ $WIN == 0 ]]; then
   fi
 fi
 export WORKSPACETABS_ITEST=1 WORKSPACETABS_OUT=$(p "$OUT")
+[[ $WIN == 1 ]] && export WORKSPACETABS_EXIT=1
 start() {
   if [[ $phase == disk || $phase == console ]]; then unset WORKSPACETABS_NODISKSYNC; else export WORKSPACETABS_NODISKSYNC=1; fi
   "$GUI" -nosplash -data "$(p "$WS")" -f "$(p "$WS/General/Scripts/acceptance.sql")" >>"$OUT/dbeaver.log" 2>&1 &
