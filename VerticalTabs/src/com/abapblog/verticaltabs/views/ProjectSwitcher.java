@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.graphics.GC;
@@ -13,6 +15,8 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
+import org.eclipse.swt.widgets.ToolBar;
+import org.eclipse.swt.widgets.ToolItem;
 import org.eclipse.ui.menus.WorkbenchWindowControlContribution;
 
 import com.abapblog.verticaltabs.handlers.WorkspaceHandlers;
@@ -39,11 +43,8 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		bar = new Canvas(parent, SWT.DOUBLE_BUFFERED) {
 			@Override
 			public Point computeSize(int wHint, int hHint, boolean changed) {
-				GC gc = new GC(this);
-				gc.setFont(getDisplay().getSystemFont());
-				Point e = gc.textExtent(text);
-				gc.dispose();
-				return new Point(6 + 16 + 6 + e.x + 8 + 10 + 6, Math.max(22, e.y + 6));
+				Point e = textSize();
+				return new Point(6 + 16 + 6 + e.x + 8 + 10 + 6, hHint > 0 ? hHint : Math.max(22, e.y + 6));
 			}
 		};
 		bar.setToolTipText(TIP);
@@ -76,26 +77,55 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		return bar;
 	}
 
+	/** The toolbar's own font and colours: they follow the theme, system colours stay black on a dark theme. */
+	private Font font() {
+		Font f = bar.getParent().getFont();
+		return f != null ? f : bar.getDisplay().getSystemFont();
+	}
+
+	private Color foreground() {
+		Color c = bar.getParent().getForeground();
+		return c != null ? c : bar.getDisplay().getSystemColor(SWT.COLOR_WIDGET_FOREGROUND);
+	}
+
+	/** The name as drawn: a very long one is shortened (the tooltip has all of it), so the toolbar row never wraps. */
+	static String shown(String name) {
+		return name.length() <= 18 ? name : name.substring(0, 17) + "\u2026";
+	}
+
+	/** Width of the longest of the shown text and the widest project name, so a longer name is never cut off. */
+	private Point textSize() {
+		GC gc = new GC(bar);
+		try {
+			gc.setFont(font());
+			Point e = gc.textExtent(shown(text));
+			return new Point(Math.max(e.x, gc.textExtent("No project").x), e.y);
+		} finally {
+			gc.dispose();
+		}
+	}
+
 	private void paint(GC gc) {
 		Point size = bar.getSize();
 		Display d = bar.getDisplay();
 		gc.setAntialias(SWT.ON);
 		gc.setTextAntialias(SWT.ON);
 		if (hover) {
-			gc.setBackground(d.getSystemColor(SWT.COLOR_WIDGET_LIGHT_SHADOW));
-			gc.setAlpha(90);
+			gc.setBackground(foreground());
+			gc.setAlpha(35);
 			gc.fillRoundRectangle(0, 1, size.x, size.y - 2, 6, 6);
 			gc.setAlpha(255);
 		}
-		gc.setFont(d.getSystemFont());
-		Point e = gc.textExtent(text);
+		gc.setFont(font());
+		String label = shown(text);
+		Point e = gc.textExtent(label);
 		if (icon != null) {
 			gc.drawImage(icon, 6, (size.y - 16) / 2);
 		}
-		gc.setForeground(d.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND));
-		gc.drawText(text, 6 + 16 + 6, (size.y - e.y) / 2, true);
+		gc.setForeground(foreground());
+		gc.drawText(label, 6 + 16 + 6, (size.y - e.y) / 2, true);
 		int ax = 6 + 16 + 6 + e.x + 8, ay = size.y / 2 - 1;
-		gc.setBackground(d.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND));
+		gc.setBackground(foreground());
 		gc.fillPolygon(new int[] { ax, ay - 1, ax + 10, ay - 1, ax + 5, ay + 5 });
 	}
 
@@ -131,11 +161,32 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 		}
 		bar.setToolTipText(null); // a tooltip would cover the top of the list
 		menu.addListener(SWT.Hide, e -> {
-			bar.setToolTipText(TIP);
-			bar.getDisplay().asyncExec(menu::dispose);
+			bar.getDisplay().asyncExec(() -> {
+				menu.dispose();
+				refresh(); // gives the tooltip back
+			});
 		});
 		menu.setLocation(bar.toDisplay(0, bar.getSize().y));
 		menu.setVisible(true);
+	}
+
+	/** The toolbar keeps the width it measured at the start: give the item the width of the new text. */
+	private void fitToolItem() {
+		Composite parent = bar.getParent();
+		if (parent instanceof ToolBar tb) {
+			int w = bar.computeSize(SWT.DEFAULT, SWT.DEFAULT).x;
+			for (ToolItem item : tb.getItems()) {
+				if (item.getControl() == bar && item.getWidth() != w) {
+					item.setWidth(w);
+				}
+			}
+		}
+		parent.pack(true);
+		parent.layout(true, true);
+		for (Composite c = parent.getParent(); c != null && !(c instanceof org.eclipse.swt.widgets.Shell); c = c
+				.getParent()) {
+			c.layout(true, true); // the toolbar row keeps its measured size until every level is re-measured
+		}
 	}
 
 	private void refresh() {
@@ -153,7 +204,8 @@ public class ProjectSwitcher extends WorkbenchWindowControlContribution {
 			text = "No project";
 			icon = null;
 		}
-		bar.getParent().layout(true, true);
+		bar.setToolTipText(active != null && m.hasFolder(active) ? TIP + ": " + text : TIP);
+		fitToolItem();
 		bar.redraw();
 	}
 }

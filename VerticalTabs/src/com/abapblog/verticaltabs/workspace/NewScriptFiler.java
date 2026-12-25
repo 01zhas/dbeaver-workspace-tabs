@@ -16,8 +16,9 @@ import com.abapblog.verticaltabs.preferences.PreferenceConstants;
 
 /**
  * One rule for where a new script lives: in the active project. DBeaver puts a script made by its own "New script"
- * in the connection's folder; such a script, new and empty, is moved into the active project. The file is moved as a
- * whole, so DBeaver keeps its connection. Existing, copied or externally added scripts (not empty) are never moved.
+ * in the connection's folder (or in the Scripts root); such a script, new and open in an editor, is moved into the
+ * active project, also when DBeaver created it with text (generated SQL). The file is moved as a whole, so DBeaver
+ * keeps its connection. Scripts added from outside with no editor on them are never moved.
  * Without an active project the script stays where DBeaver put it.
  */
 public final class NewScriptFiler {
@@ -34,7 +35,7 @@ public final class NewScriptFiler {
 	/** True when a script that appeared at this path should be moved, and where. Pure decision, no side effects. */
 	public static String targetDir(String scriptsRoot, String filePath, long length, String activeProjectPath,
 			boolean enabled) {
-		if (!enabled || activeProjectPath == null || length != 0 || !filePath.startsWith(scriptsRoot + "/")) {
+		if (!enabled || activeProjectPath == null || !filePath.startsWith(scriptsRoot + "/")) {
 			return null;
 		}
 		String dir = filePath.substring(0, filePath.lastIndexOf('/'));
@@ -92,8 +93,8 @@ public final class NewScriptFiler {
 			new WorkspaceJob("File new script in the active project") {
 				@Override
 				public IStatus runInWorkspace(IProgressMonitor monitor) throws CoreException {
-					if (!file.exists() || file.getLocation().toFile().length() != 0 || !hasEditor(file)) {
-						// the user already typed, or nobody opened it (a file added from outside): it stays
+					if (!file.exists() || !hasEditor(file)) {
+						// nobody opened it (a file added from outside): it stays
 						return Status.OK_STATUS;
 					}
 					IFolder dir = root;

@@ -43,6 +43,18 @@ public final class DiskSync {
 	private DiskSync() {
 	}
 
+	private static volatile boolean enabled = System.getenv("WORKSPACETABS_NODISKSYNC") == null;
+
+	/** Integration tests that change the panel model directly (not through a user action) switch the mirror off. */
+	public static void setEnabled(boolean on) {
+		enabled = on;
+	}
+
+	/** True while a file move started from the panel is still running. */
+	public static boolean busy() {
+		return pending.get() > 0;
+	}
+
 	/** The Scripts folder of the active DBeaver project, or null (no DBeaver, no project, no Scripts folder yet). */
 	public static IFolder scriptsRoot() {
 		try {
@@ -61,6 +73,11 @@ public final class DiskSync {
 
 	private static final java.util.regex.Pattern WINDOWS_RESERVED = java.util.regex.Pattern
 			.compile("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
+
+	/** True for CON, AUX, COM1 ... : Windows reserves them with any extension. */
+	public static boolean isWindowsReserved(String name) {
+		return WINDOWS_RESERVED.matcher(name.strip()).matches();
+	}
 
 	/** A folder name usable as a directory name on Windows, macOS and Linux. */
 	public static String diskName(String name) {
@@ -99,10 +116,13 @@ public final class DiskSync {
 	 */
 	public static int importFromDisk(Predicate<String> isOpen) {
 		IFolder root = scriptsRoot();
-		if (root == null || !root.exists() || pending.get() > 0) {
+		if (!enabled || root == null || !root.exists() || pending.get() > 0) {
 			return 0; // a move started from the panel is still running: reading the disk now would undo it
 		}
 		WorkspaceModel m = WorkspaceService.get().model();
+		if (!migrated() && migrateLegacyFolders(m, isOpen)) {
+			return 0; // the files are being moved to match the panel; the next pass reads the result
+		}
 		int[] added = { 0 };
 		try {
 			seen.clear();
@@ -112,6 +132,57 @@ public final class DiskSync {
 			// a folder that cannot be read is skipped
 		}
 		return added[0];
+	}
+
+	private static final String MIGRATED = "mirrorMigrated";
+
+	private static org.eclipse.core.runtime.preferences.IEclipsePreferences prefs() {
+		return org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.abapblog.verticaltabs");
+	}
+
+	private static boolean migrated() {
+		return prefs().getBoolean(MIGRATED, false);
+	}
+
+	/** Test hook: the next import behaves like the first one after an update from a version with virtual folders. */
+	public static void forgetMigration() {
+		prefs().remove(MIGRATED);
+	}
+
+	/**
+	 * Versions before the Scripts mirror kept panel folders virtual: the files all sat in Scripts. The first import
+	 * after such an update would read that as "the disk wins" and pull every script out of its folder. Once, the
+	 * files are moved to match the panel instead (never overwriting, scripts with unsaved text stay and are reported).
+	 * Returns true when files were queued.
+	 */
+	private static boolean migrateLegacyFolders(WorkspaceModel m, Predicate<String> isOpen) {
+		prefs().putBoolean(MIGRATED, true);
+		try {
+			prefs().flush();
+		} catch (org.osgi.service.prefs.BackingStoreException e) {
+			// done again at the next start, which moves nothing new
+		}
+		IFolder root = scriptsRoot();
+		List<String> keys = new ArrayList<>();
+		for (String key : m.tabKeys()) {
+			IFile file = fileOf(key);
+			var t = m.tab(key);
+			if (file == null || t == null || WorkspaceModel.ROOT.equals(t.container()) || !file.exists()
+					|| !root.getFullPath().isPrefixOf(file.getFullPath())) {
+				continue;
+			}
+			String want = String.join("/", diskPath(m, t.container()));
+			String have = root.getFullPath().segmentCount() >= file.getFullPath().segmentCount() - 1 ? ""
+					: file.getFullPath().removeFirstSegments(root.getFullPath().segmentCount()).removeLastSegments(1).toString();
+			if (!want.equals(have)) {
+				keys.add(key);
+			}
+		}
+		if (keys.isEmpty()) {
+			return false;
+		}
+		reconcile(keys, com.abapblog.verticaltabs.handlers.DiskSyncUi::dirty);
+		return true;
 	}
 
 	/** Moves started from the panel that have not finished. */
@@ -278,7 +349,7 @@ public final class DiskSync {
 	/** A folder made in the panel is made on disk; one that left the panel is removed from disk when it is empty. */
 	private static void mirrorFolders(Set<String> before, Set<String> after) {
 		IFolder root = scriptsRoot();
-		if (root == null || before.equals(after)) {
+		if (!enabled || root == null || before.equals(after)) {
 			return;
 		}
 		try {
@@ -328,7 +399,7 @@ public final class DiskSync {
 	/** Moves the files of the given scripts into the directories their panel folders stand for. */
 	public static void reconcile(List<String> keys, Predicate<String> isDirty) {
 		IFolder root = scriptsRoot();
-		if (root == null || keys.isEmpty()) {
+		if (!enabled || root == null || keys.isEmpty()) {
 			return;
 		}
 		WorkspaceModel m = WorkspaceService.get().model();
@@ -388,9 +459,9 @@ public final class DiskSync {
 				if (!skipped.isEmpty() && org.eclipse.ui.PlatformUI.isWorkbenchRunning()) {
 					Display d = org.eclipse.ui.PlatformUI.getWorkbench().getDisplay();
 					d.asyncExec(() -> MessageDialog.openInformation(d.getActiveShell(), "Scripts not moved on disk",
-							"These scripts moved in the panel but their files stay where they are:\n\n"
+							"These scripts cannot be moved now, so they go back to the folder their file is in:\n\n"
 									+ String.join("\n", skipped.subList(0, Math.min(10, skipped.size())))
-									+ "\n\nSave the script, then move it again."));
+									+ "\n\nSave the script (unsaved text), or make the name free, then move it again."));
 				}
 			}
 		});
