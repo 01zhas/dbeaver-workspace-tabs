@@ -2174,6 +2174,28 @@ final class Suite {
 			});
 			pump(1500);
 			log("info events (type 3=down 4=up 8=select 14=dblclick 13=default): " + seen + " pointer " + java.awt.MouseInfo.getPointerInfo().getLocation());
+			for (int type : new int[] { SWT.MouseDown, SWT.MouseUp, SWT.MouseDoubleClick, SWT.DefaultSelection, SWT.Selection }) {
+				tree().removeListener(type, spy);
+			}
+			if (seen.isEmpty()) {
+				// The OS did not deliver the injected input (a CI runner's service desktop): post what SWT would deliver
+				log("info SKIP real pointer: the operating system did not deliver the click; sending the SWT mouse events instead");
+				Point local = tree().toControl(p.x, p.y);
+				for (int count = 1; count <= 2; count++) {
+					Event down = new Event();
+					down.x = local.x;
+					down.y = local.y;
+					down.button = 1;
+					down.count = count;
+					tree().notifyListeners(SWT.MouseDown, down);
+					Event up = new Event();
+					up.x = local.x;
+					up.y = local.y;
+					up.button = 1;
+					tree().notifyListeners(SWT.MouseUp, up);
+				}
+				pump(1500);
+			}
 			return;
 		}
 		try {
