@@ -51,7 +51,8 @@ export DISPLAY=:99 NO_AT_BRIDGE=1 WORKSPACETABS_ITEST=1 WORKSPACETABS_OUT=$OUT
 Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
 for _ in $(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.2; done 2>/dev/null || sleep 2
 openbox >"$OUT/openbox.log" 2>&1 &
-start_dbeaver() { setsid "$APP/dbeaver" -nosplash -f "$WS/General/Scripts/acceptance.sql" >>"$OUT/dbeaver.log" 2>&1 & echo $! >/tmp/dbeaver.pid; }
+start_dbeaver() { if [[ $phase == disk ]]; then unset WORKSPACETABS_NODISKSYNC; else export WORKSPACETABS_NODISKSYNC=1; fi
+  setsid "$APP/dbeaver" -nosplash -f "$WS/General/Scripts/acceptance.sql" >>"$OUT/dbeaver.log" 2>&1 & echo $! >/tmp/dbeaver.pid; }
 stop_dbeaver() {
   local w; w=$(xdotool search --name "^DBeaver " 2>/dev/null | head -1 || true)
   if [[ -n "$w" ]]; then

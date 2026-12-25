@@ -43,6 +43,18 @@ public final class DiskSync {
 	private DiskSync() {
 	}
 
+	private static volatile boolean enabled = System.getenv("WORKSPACETABS_NODISKSYNC") == null;
+
+	/** Integration tests that change the panel model directly (not through a user action) switch the mirror off. */
+	public static void setEnabled(boolean on) {
+		enabled = on;
+	}
+
+	/** True while a file move started from the panel is still running. */
+	public static boolean busy() {
+		return pending.get() > 0;
+	}
+
 	/** The Scripts folder of the active DBeaver project, or null (no DBeaver, no project, no Scripts folder yet). */
 	public static IFolder scriptsRoot() {
 		try {
@@ -99,7 +111,7 @@ public final class DiskSync {
 	 */
 	public static int importFromDisk(Predicate<String> isOpen) {
 		IFolder root = scriptsRoot();
-		if (root == null || !root.exists() || pending.get() > 0) {
+		if (!enabled || root == null || !root.exists() || pending.get() > 0) {
 			return 0; // a move started from the panel is still running: reading the disk now would undo it
 		}
 		WorkspaceModel m = WorkspaceService.get().model();
@@ -278,7 +290,7 @@ public final class DiskSync {
 	/** A folder made in the panel is made on disk; one that left the panel is removed from disk when it is empty. */
 	private static void mirrorFolders(Set<String> before, Set<String> after) {
 		IFolder root = scriptsRoot();
-		if (root == null || before.equals(after)) {
+		if (!enabled || root == null || before.equals(after)) {
 			return;
 		}
 		try {
@@ -328,7 +340,7 @@ public final class DiskSync {
 	/** Moves the files of the given scripts into the directories their panel folders stand for. */
 	public static void reconcile(List<String> keys, Predicate<String> isDirty) {
 		IFolder root = scriptsRoot();
-		if (root == null || keys.isEmpty()) {
+		if (!enabled || root == null || keys.isEmpty()) {
 			return;
 		}
 		WorkspaceModel m = WorkspaceService.get().model();

@@ -81,6 +81,7 @@ final class Suite {
 			case "closefolder" -> closeFolder();
 			case "closerestart" -> closeRestart();
 			case "legacy" -> legacy();
+			case "disk" -> disk();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -123,6 +124,13 @@ final class Suite {
 
 	private void test(String name, Body b) {
 		long t0 = System.nanoTime();
+		// The model tests below change folders directly, like the model unit tests: the mirror of the Scripts folder
+		// is on only in phase "disk" and for tests that name the disk.
+		com.abapblog.verticaltabs.workspace.DiskSync.setEnabled(phase.equals("disk") || name.contains("disk"));
+		// scripts the tests create and open must stay where the tests put them (the active project would take them)
+		com.abapblog.verticaltabs.Activator.getDefault().getPreferenceStore()
+				.setValue(com.abapblog.verticaltabs.preferences.PreferenceConstants.FILE_NEW_SCRIPTS,
+						phase.equals("disk") || name.contains("new script"));
 		try {
 			b.run();
 			log(String.format("PASS %s (%d ms)", name, (System.nanoTime() - t0) / 1_000_000));
@@ -916,7 +924,11 @@ final class Suite {
 			check(!editorOpenOn(p1), "p1 not closed");
 			selectFolder(b);
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
-			check(waitFor(() -> editorOpenOn(p2), 5000), "activated folder script not open");
+			check(waitFor(() -> editorOpenOn(p2), 5000), "activated folder script not open: p2=" + p2.getFullPath() + " exists=" + p2.exists() + " keys=" + model().tabKeys() + " inputs="
+					+ java.util.Arrays.stream(page.getEditorReferences()).map(r -> { try { return String.valueOf(r.getEditorInput()); } catch (Exception x) { return "?"; } }).toList()
+					+ " tab=" + model().tab(key(p2))
+					+ " b=" + b + " editors=" + java.util.Arrays.stream(page.getEditorReferences()).map(r -> r.getName()).toList()
+					+ " rows=" + dump());
 			selectFolder(a);
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
 			check(waitFor(() -> editorOpenOn(p1) && !editorOpenOn(p2), 8000),
@@ -927,7 +939,7 @@ final class Suite {
 			check(!editorOpenOn(top) && model().tab(key(top)).closed(), "top-level script stays open or lost its row");
 			check(model().tab(key(p2)).closed() && rowShown("pj2.sql", true), "B script not kept as closed row");
 		});
-		test("double click on a folder activates it; a new script without a folder goes to the active folder, on disk too", () -> {
+		test("double click on a folder activates it; a new script without a folder goes to the active folder", () -> {
 			String a = model().createFolder(WorkspaceModel.ROOT, "DblProj");
 			IFile q = script("dbl_q.sql", "-- q\nselect 1;\n");
 			open(q);
@@ -974,6 +986,40 @@ final class Suite {
 			settle();
 			check(!fileExists("pj_del.sql") && model().tab(k) == null, "file or row remains");
 		});
+		test("folder context menu is a short flat list", () -> {
+			selectFolder(fid[0]);
+			org.eclipse.swt.widgets.Menu m = tree().getMenu();
+			check(m != null, "no context menu");
+			m.notifyListeners(SWT.Show, new Event());
+			settle();
+			List<String> top = new ArrayList<>();
+			for (org.eclipse.swt.widgets.MenuItem mi : m.getItems()) {
+				if (mi.getStyle() != SWT.SEPARATOR) {
+					top.add(mi.getText() + (mi.getMenu() != null ? " >" : ""));
+				}
+			}
+			log("info menu: " + top);
+			for (String entry : new String[] { "New script", "Activate", "Put aside", "Rename", "New folder", "Archive", "Delete" }) {
+				check(top.stream().anyMatch(t -> t.startsWith(entry)), "menu entry missing: " + entry + " in " + top);
+			}
+			check(top.size() <= 14, "too many top-level entries: " + top);
+		});
+		test("state is written for the restart phase", () -> {
+			ws().requestSave();
+			settle();
+			check(fid[0].equals(model().tab(key(f[1])).container()), "closed script is not in its folder when the state is written");
+			exp.setProperty("folder", fid[0]);
+			exp.setProperty("closedKey", key(f[1]));
+			exp.setProperty("openKey", key(f[0]));
+			try (var w = Files.newBufferedWriter(out.resolve("expected-close.txt"))) {
+				exp.store(w, null);
+			}
+		});
+	}
+
+	/** The mirror of the Scripts folder is on in this phase (see inside.sh): files and panel folders move together. */
+	private void disk() {
+		test("view opens", () -> ensureView());
 		test("disk to panel: a Scripts subfolder and its scripts appear as a folder with closed rows", () -> {
 			IFolder d = scripts().getFolder("ImpDir");
 			if (!d.exists()) {
@@ -1033,37 +1079,14 @@ final class Suite {
 			model().ensureTab(kd);
 			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(kd)), coll, -1));
 			pump(2500);
-			check(dup.exists() && other.exists(), "a file vanished on a name clash");
+			IFile renamedDup = scripts().getFolder("Coll").getFile("dup_c (2).sql");
+			check(waitFor(() -> renamedDup.exists(), 5000), "clashing file was not moved under a free name");
+			check(!dup.exists() && other.exists(), "a file vanished on a name clash");
+			try (var in = renamedDup.getContents()) {
+				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("root copy"), "moved file lost its text");
+			}
 			try (var in = other.getContents()) {
 				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("folder copy"), "target file was overwritten");
-			}
-		});
-		test("context menu is grouped into submenus", () -> {
-			selectFolder(fid[0]);
-			org.eclipse.swt.widgets.Menu m = tree().getMenu();
-			check(m != null, "no context menu");
-			m.notifyListeners(SWT.Show, new Event());
-			settle();
-			List<String> top = new ArrayList<>();
-			for (org.eclipse.swt.widgets.MenuItem mi : m.getItems()) {
-				if (mi.getStyle() != SWT.SEPARATOR) {
-					top.add(mi.getText() + (mi.getMenu() != null ? " >" : ""));
-				}
-			}
-			log("info menu: " + top);
-			for (String sub : new String[] { "Folder >", "Folder editors >", "Pins >" }) {
-				check(top.stream().anyMatch(t -> t.startsWith(sub.replace(" >", "")) && t.endsWith(">")), "submenu missing: " + sub + " in " + top);
-			}
-			check(top.size() <= 10, "too many top-level entries: " + top);
-		});
-		test("state is written for the restart phase", () -> {
-			ws().requestSave();
-			settle();
-			exp.setProperty("folder", fid[0]);
-			exp.setProperty("closedKey", key(f[1]));
-			exp.setProperty("openKey", key(f[0]));
-			try (var w = Files.newBufferedWriter(out.resolve("expected-close.txt"))) {
-				exp.store(w, null);
 			}
 		});
 	}
@@ -1083,7 +1106,9 @@ final class Suite {
 			selectFolder(exp.getProperty("folder"));
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.OpenFolderEditors().execute(null);
 			String k = exp.getProperty("closedKey");
-			check(waitFor(() -> node(k) != null, 8000), "editor not opened");
+			check(waitFor(() -> node(k) != null, 8000), "editor not opened: folder=" + exp.getProperty("folder") + " has="
+					+ model().hasFolder(exp.getProperty("folder")) + " tab=" + model().tab(k) + " selection="
+					+ viewer().getStructuredSelection() + " rows=" + dump());
 			settle();
 			check(!model().tab(k).closed(), "flag still set");
 			check(rowShown("cf_b.sql", false), "row not shown as open script");
