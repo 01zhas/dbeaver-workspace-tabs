@@ -2158,6 +2158,11 @@ final class Suite {
 		if (robotInput()) {
 			log("info robot double click at " + p + ", display " + display.getBounds() + ", dpi " + display.getDPI() + ", row "
 					+ row.getText(0) + ", shell " + tree().getShell().getBounds() + ", active=" + (display.getActiveShell() == tree().getShell()));
+			List<String> seen = new ArrayList<>();
+			org.eclipse.swt.widgets.Listener spy = ev -> seen.add(ev.type + ":" + ev.count + "@" + ev.x + "," + ev.y + " btn" + ev.button);
+			for (int type : new int[] { SWT.MouseDown, SWT.MouseUp, SWT.MouseDoubleClick, SWT.DefaultSelection, SWT.Selection }) {
+				tree().addListener(type, spy);
+			}
 			robot(r -> {
 				r.mouseMove(p.x, p.y);
 				r.delay(300);
@@ -2168,6 +2173,7 @@ final class Suite {
 				}
 			});
 			pump(1500);
+			log("info events (type 3=down 4=up 8=select 14=dblclick 13=default): " + seen + " pointer " + java.awt.MouseInfo.getPointerInfo().getLocation());
 			return;
 		}
 		try {
