@@ -10,8 +10,8 @@ cd "$(dirname "$0")/../.."
 H=${DBEAVER_HOME:?set DBEAVER_HOME to an unpacked DBeaver CE}
 PHASES=${*:-main restart closefolder closerestart disk}
 case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) WIN=1; GUI="$H/dbeaver.exe"; CON="$H/dbeaverc.exe"; p() { cygpath -m "$1"; } ;;
-  *) WIN=0; GUI="$H/dbeaver"; CON="$H/dbeaver"; p() { printf '%s' "$1"; } ;;
+  MINGW*|MSYS*|CYGWIN*) WIN=1; SEP=";"; GUI="$H/dbeaver.exe"; CON="$H/dbeaverc.exe"; p() { cygpath -m "$1"; } ;;
+  *) WIN=0; SEP=":"; GUI="$H/dbeaver"; CON="$H/dbeaver"; p() { printf '%s' "$1"; } ;;
 esac
 PY=$(command -v python3 || command -v python)
 W=$PWD/build/live; OUT=$W/out; WS=$W/ws; B=$W/b
@@ -27,7 +27,7 @@ sed "s/\.qualifier/.$Q/" VerticalTabs/META-INF/MANIFEST.MF > "$B/manifest.mf"
 jar --create --file "$B/src/plugins/com.abapblog.verticaltabs_$VER.$Q.jar" --manifest "$B/manifest.mf" -C "$B/bundle" .
 sed "s/\.qualifier/.$Q/" "VerticalTabs Feature/feature.xml" > "$B/feat/feature.xml"
 jar --create --file "$B/src/features/com.abapblog.verticaltabs.feature_$VER.$Q.jar" -C "$B/feat" feature.xml
-javac --release 21 -nowarn -proc:none -cp "$(p "$B/bundle"):$CPATH" -d "$B/itc" $(find itest/src -name '*.java')
+javac --release 21 -nowarn -proc:none -cp "$(p "$B/bundle")$SEP$CPATH" -d "$B/itc" $(find itest/src -name '*.java')
 cp -R "$B/itc/." "$B/itb/"; cp itest/plugin.xml "$B/itb/"; sed "s/\.qualifier/.0/" itest/META-INF/MANIFEST.MF > "$B/itm.mf"
 jar --create --file "$B/itsrc/plugins/com.abapblog.verticaltabs.it_1.0.0.0.jar" --manifest "$B/itm.mf" -C "$B/itb" .
 printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<feature id="com.abapblog.verticaltabs.it.feature" label="IT" version="1.0.0.0"><plugin id="com.abapblog.verticaltabs.it" version="0.0.0"/></feature>' > "$B/itfeat/feature.xml"
@@ -64,7 +64,7 @@ if [[ $WIN == 0 ]]; then
 fi
 export WORKSPACETABS_ITEST=1 WORKSPACETABS_OUT=$(p "$OUT")
 start() {
-  if [[ $phase == disk ]]; then unset WORKSPACETABS_NODISKSYNC; else export WORKSPACETABS_NODISKSYNC=1; fi
+  if [[ $phase == disk || $phase == console ]]; then unset WORKSPACETABS_NODISKSYNC; else export WORKSPACETABS_NODISKSYNC=1; fi
   "$GUI" -nosplash -data "$(p "$WS")" -f "$(p "$WS/General/Scripts/acceptance.sql")" >>"$OUT/dbeaver.log" 2>&1 &
   echo $! >"$W/pid"
 }

@@ -18,6 +18,7 @@ import org.eclipse.jface.text.IDocument;
 import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
@@ -82,6 +83,7 @@ final class Suite {
 			case "closerestart" -> closeRestart();
 			case "legacy" -> legacy();
 			case "disk" -> disk();
+			case "console" -> console();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -126,11 +128,11 @@ final class Suite {
 		long t0 = System.nanoTime();
 		// The model tests below change folders directly, like the model unit tests: the mirror of the Scripts folder
 		// is on only in phase "disk" and for tests that name the disk.
-		com.abapblog.verticaltabs.workspace.DiskSync.setEnabled(phase.equals("disk") || name.contains("disk"));
+		com.abapblog.verticaltabs.workspace.DiskSync.setEnabled(phase.equals("disk") || phase.equals("console") || name.contains("disk"));
 		// scripts the tests create and open must stay where the tests put them (the active project would take them)
 		com.abapblog.verticaltabs.Activator.getDefault().getPreferenceStore()
 				.setValue(com.abapblog.verticaltabs.preferences.PreferenceConstants.FILE_NEW_SCRIPTS,
-						phase.equals("disk") || name.contains("new script"));
+						phase.equals("disk") || phase.equals("console") || name.contains("new script"));
 		try {
 			b.run();
 			log(String.format("PASS %s (%d ms)", name, (System.nanoTime() - t0) / 1_000_000));
@@ -1091,6 +1093,228 @@ final class Suite {
 			try (var in = other.getContents()) {
 				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("folder copy"), "target file was overwritten");
 			}
+		});
+	}
+
+	// ------------------------------------------------------------------ consoles (Ctrl+S, File > Save, Save All)
+
+	/** Title of every dialog shell that opened since the last call, answered by {@code answer} (null: closed with Cancel). */
+	private final List<String> dialogsSeen = new ArrayList<>();
+
+	/** Answers the next dialog with this title by typing {@code text} and pressing {@code button}; other dialogs are logged and cancelled. */
+	private int dialogGeneration;
+	private volatile boolean okWasEnabledWithEmptyName;
+
+	private void answerDialog(String title, String text, String button) {
+		long until = System.currentTimeMillis() + 20_000;
+		int gen = ++dialogGeneration; // a newer call replaces this poller
+		Runnable[] poll = new Runnable[1];
+		poll[0] = () -> {
+			if (gen != dialogGeneration) {
+				return;
+			}
+			for (org.eclipse.swt.widgets.Shell sh : display.getShells()) {
+				if (sh.isDisposed() || sh.getText().isEmpty() || sh.getText().startsWith("DBeaver ") || dialogsSeen.contains("done:" + sh.hashCode())) {
+					continue;
+				}
+				if (sh.getParent() == null) {
+					continue; // a top-level window, not a dialog
+				}
+				dialogsSeen.add(sh.getText());
+				dialogsSeen.add("done:" + sh.hashCode());
+				if (sh.getText().equals(title)) {
+					if (text != null) {
+						setFirstText(sh, text);
+					}
+					pump(150);
+					if (text != null && text.isEmpty()) {
+						okWasEnabledWithEmptyName = isEnabled(sh, "OK");
+					}
+					if (!press(sh, button)) {
+						sh.close();
+					}
+				} else {
+					log("info unexpected dialog: " + sh.getText());
+					sh.close();
+				}
+			}
+			if (System.currentTimeMillis() < until) {
+				display.timerExec(100, poll[0]);
+			}
+		};
+		display.timerExec(100, poll[0]);
+	}
+
+	private static boolean isEnabled(Composite parent, String label) {
+		for (Control c : parent.getChildren()) {
+			if (c instanceof org.eclipse.swt.widgets.Button b && b.getText().replace("&", "").equals(label)) {
+				return b.isEnabled();
+			}
+			if (c instanceof Composite comp && comp.getChildren().length > 0) {
+				try {
+					if (isEnabled(comp, label)) {
+						return true;
+					}
+				} catch (RuntimeException e) {
+					// not a dialog area
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean setFirstText(Composite parent, String text) {
+		for (Control c : parent.getChildren()) {
+			if (c instanceof org.eclipse.swt.widgets.Text t) {
+				t.setText(text);
+				return true;
+			}
+			if (c instanceof Composite comp && setFirstText(comp, text)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private org.jkiss.dbeaver.model.DBPDataSourceContainer itDataSource() {
+		return org.jkiss.dbeaver.runtime.DBWorkbench.getPlatform().getWorkspace().getActiveProject().getDataSourceRegistry()
+				.getDataSource("it-dev");
+	}
+
+	private IEditorPart openConsole(String text) {
+		var ctx = new org.jkiss.dbeaver.ui.editors.sql.handlers.SQLNavigatorContext(itDataSource(), null);
+		var ed = org.jkiss.dbeaver.ui.editors.sql.handlers.SQLEditorHandlerOpenEditor.openSQLConsole(page.getWorkbenchWindow(), ctx,
+				"it-console", text);
+		pump(800);
+		return ed;
+	}
+
+	private String consoleKey(IEditorPart ed) {
+		for (var n : TreeContentProvider.getNodesFactory().getTabNodes().values()) {
+			if (n.getEditorReference() != null && n.getEditorReference().getEditor(false) == ed) {
+				return n.getKey();
+			}
+		}
+		return null;
+	}
+
+	/** Clicks an item of the File menu of the main window, like the user does; the label is matched up to the tab. */
+	private void fileMenu(String label) {
+		var bar = page.getWorkbenchWindow().getShell().getMenuBar();
+		for (var top : bar.getItems()) {
+			if (top.getText().replace("&", "").equals("File")) {
+				top.getMenu().notifyListeners(SWT.Show, new Event());
+				pump(300);
+				for (var mi : top.getMenu().getItems()) {
+					if (mi.getText().replace("&", "").split("\t")[0].equals(label)) {
+						log("info File > " + label + " enabled=" + mi.isEnabled());
+						check(mi.isEnabled(), "File > " + label + " is disabled");
+						Event e = new Event();
+						e.widget = mi;
+						mi.notifyListeners(SWT.Selection, e);
+						pump(600);
+						return;
+					}
+				}
+			}
+		}
+		throw new AssertionError("no File > " + label);
+	}
+
+	private void runCommand(String id) throws Exception {
+		var active = page.getActiveEditor();
+		var hs = (active != null ? active.getSite() : page.getWorkbenchWindow()).getService(org.eclipse.ui.handlers.IHandlerService.class);
+		hs.executeCommand(id, null);
+		pump(600);
+	}
+
+	private void console() {
+		String[] proj = new String[1];
+		test("view opens", () -> ensureView());
+		test("a new SQL console is listed under the active project, not at the top (#49)", () -> {
+			proj[0] = model().createFolder(WorkspaceModel.ROOT, "ConsProj");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().renameFolder(proj[0], "ConsProj"));
+			com.abapblog.verticaltabs.workspace.NewScript.setActiveFolder(proj[0]);
+			IEditorPart c = openConsole("select 'one' as c;");
+			check(c instanceof org.jkiss.dbeaver.ui.editors.sql.SQLEditor, "not a SQL editor: " + c);
+			String key = consoleKey(c);
+			check(key != null && key.startsWith("mem:"), "console has no panel row: " + key);
+			check(proj[0].equals(model().tab(key).container()), "console is in " + model().pathOf(model().tab(key).container()));
+			
+			page.closeEditor(c, false);
+			pump(500);
+		});
+		test("Ctrl+S in a console: empty name blocks OK, Cancel keeps the console untouched", () -> {
+			IEditorPart c = openConsole("select 'two' as c;");
+			page.activate(c);
+			pump(300);
+			okWasEnabledWithEmptyName = true;
+			answerDialog("Save console as script", "", "Cancel");
+			runCommand("com.abapblog.verticaltabs.commands.saveConsole");
+			check(!okWasEnabledWithEmptyName, "OK is enabled with an empty name");
+			check(c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput == false, "console became a script on Cancel");
+			check(page.getEditorReferences().length > 0 && java.util.Arrays.stream(page.getEditorReferences()).anyMatch(r -> r.getEditor(false) == c),
+					"console closed by Cancel");
+			check(((org.jkiss.dbeaver.ui.editors.sql.SQLEditor) c).getDocument().get().contains("two"), "text changed");
+			page.closeEditor(c, false);
+			pump(400);
+		});
+		test("Ctrl+S in a console: a name files a script with text and connection in the active project", () -> {
+			IEditorPart c = openConsole("select 'three' as c;");
+			page.activate(c);
+			pump(300);
+			answerDialog("Save console as script", "from_console", "OK");
+			runCommand("com.abapblog.verticaltabs.commands.saveConsole");
+			check(waitFor(() -> c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput, 8000), "console was not saved as a script: " + dialogsSeen);
+			IFile f = ((org.eclipse.ui.IFileEditorInput) c.getEditorInput()).getFile();
+			check(f.getFullPath().toString().endsWith("/Scripts/ConsProj/from_console.sql"), "wrong place: " + f.getFullPath());
+			check(f.exists() && new String(f.getContents().readAllBytes(), StandardCharsets.UTF_8).contains("three"), "text lost");
+			check(waitFor(() -> org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(f) == itDataSource(), 5000), "connection lost");
+			check(!c.isDirty(), "still dirty");
+			check(waitFor(() -> model().tab(key(f)) != null && proj[0].equals(model().tab(key(f)).container()), 5000), "row is not in the project");
+			page.closeEditor(c, false);
+			pump(400);
+		});
+		test("File > Save and Save All on a console ask for the name too (#48)", () -> {
+			for (String cmd : new String[] { "org.eclipse.ui.file.save", "org.eclipse.ui.file.saveAll" }) {
+				String nm = cmd.endsWith("saveAll") ? "from_saveall" : "from_save";
+				IEditorPart c = openConsole("select '" + nm + "' as c;");
+				page.activate(c);
+				((org.jkiss.dbeaver.ui.editors.sql.SQLEditor) c).getDocument().replace(0, 0, "-- typed\n");
+				pump(300);
+				log("info console dirty=" + c.isDirty() + " active=" + (page.getActiveEditor() == c) + " saveEnabled="
+						+ page.getWorkbenchWindow().getService(org.eclipse.ui.commands.ICommandService.class).getCommand(cmd).isEnabled());
+				dialogsSeen.clear();
+				answerDialog("Save console as script", nm, "OK");
+				fileMenu(cmd.endsWith("saveAll") ? "Save All" : "Save");
+				check(waitFor(() -> c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput, 8000),
+						cmd + ": console was not saved as a script, dialogs: " + dialogsSeen);
+				IFile f = ((org.eclipse.ui.IFileEditorInput) c.getEditorInput()).getFile();
+				check(f.getFullPath().toString().endsWith("/Scripts/ConsProj/" + nm + ".sql"), cmd + ": wrong place " + f.getFullPath());
+				check(dialogsSeen.stream().noneMatch(t -> t.contains("console")) || dialogsSeen.stream().noneMatch(t -> t.startsWith("Save SQL console")),
+						cmd + ": DBeaver's own prompt appeared: " + dialogsSeen);
+				page.closeEditor(c, false);
+				pump(400);
+			}
+		});
+		test("a console closed with text keeps the text in the deleted scripts, and restores it into the project", () -> {
+			IEditorPart c = openConsole("select 'rescue-me' as c;");
+			int before = com.abapblog.verticaltabs.workspace.ScriptTrash.list().size();
+			page.closeEditor(c, false);
+			check(waitFor(() -> com.abapblog.verticaltabs.workspace.ScriptTrash.list().size() > before, 5000), "text was not kept");
+			var entry = com.abapblog.verticaltabs.workspace.ScriptTrash.list().stream()
+					.filter(e -> e.file().getName().startsWith("Console")).findFirst().orElse(null);
+			check(entry != null, "no console entry in " + com.abapblog.verticaltabs.workspace.ScriptTrash.list());
+			check(new String(entry.file().getContents().readAllBytes(), StandardCharsets.UTF_8).contains("rescue-me"), "kept text differs");
+			IFile back = com.abapblog.verticaltabs.workspace.ScriptTrash.restore(entry);
+			check(back != null && back.exists(), "restore failed");
+		});
+		test("an empty console is not kept and not saved", () -> {
+			IEditorPart c = openConsole("");
+			int before = com.abapblog.verticaltabs.workspace.ScriptTrash.list().size();
+			page.closeEditor(c, false);
+			pump(800);
+			check(com.abapblog.verticaltabs.workspace.ScriptTrash.list().size() == before, "an empty console was kept");
 		});
 	}
 

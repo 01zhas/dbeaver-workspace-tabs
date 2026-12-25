@@ -47,6 +47,56 @@ public class SaveConsole extends AbstractHandler {
 		return null;
 	}
 
+	private static boolean hooked;
+
+	/**
+	 * File > Save and Save All run DBeaver's own editor action, which a plug-in cannot replace (the chord can be
+	 * rebound, the menu cannot). Before it runs, a console is saved here under a name the user gives; the editor is
+	 * a script by then and DBeaver's own prompt has nothing left to ask. Cancel leaves DBeaver's prompt to answer.
+	 */
+	public static void installMenuHooks() {
+		if (hooked || !org.eclipse.ui.PlatformUI.isWorkbenchRunning()) {
+			return;
+		}
+		hooked = true;
+		var commands = org.eclipse.ui.PlatformUI.getWorkbench().getService(org.eclipse.ui.commands.ICommandService.class);
+		commands.addExecutionListener(new org.eclipse.core.commands.IExecutionListener() {
+			@Override
+			public void preExecute(String commandId, ExecutionEvent event) {
+				try {
+					if ("org.eclipse.ui.file.save".equals(commandId)) {
+						IEditorPart e = HandlerUtil.getActiveEditor(event);
+						if (e != null && isConsole(e)) {
+							saveConsole(HandlerUtil.getActiveShell(event), e);
+						}
+					} else if ("org.eclipse.ui.file.saveAll".equals(commandId)) {
+						var page = org.eclipse.ui.PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage();
+						for (var ref : page == null ? new org.eclipse.ui.IEditorReference[0] : page.getEditorReferences()) {
+							IEditorPart e = ref.getEditor(false);
+							if (e != null && e.isDirty() && isConsole(e)) {
+								saveConsole(HandlerUtil.getActiveShell(event), e);
+							}
+						}
+					}
+				} catch (LinkageError | ExecutionException | RuntimeException ex) {
+					com.abapblog.verticaltabs.Activator.getDefault().getLog().warn("Save console hook: " + ex);
+				}
+			}
+
+			@Override
+			public void postExecuteSuccess(String commandId, Object returnValue) {
+			}
+
+			@Override
+			public void postExecuteFailure(String commandId, org.eclipse.core.commands.ExecutionException exception) {
+			}
+
+			@Override
+			public void notHandled(String commandId, org.eclipse.core.commands.NotHandledException exception) {
+			}
+		});
+	}
+
 	/** A SQL editor on something that is not a file: DBeaver's console. */
 	static boolean isConsole(IEditorPart editor) {
 		var in = editor.getEditorInput();

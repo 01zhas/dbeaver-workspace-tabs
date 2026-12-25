@@ -566,6 +566,17 @@ public final class WorkspaceModel {
 	 * (clamped; negative = end). Index refers to the list as it is before the
 	 * move. Invalid moves change nothing and return false.
 	 */
+	/** Files an item where it belongs on arrival (a new console in the active project); not an undo step of the user's. */
+	public boolean placeQuietly(List<Item> items, String targetContainer) {
+		boolean was = recording;
+		recording = false;
+		try {
+			return move(items, targetContainer, -1);
+		} finally {
+			recording = was;
+		}
+	}
+
 	public boolean move(List<Item> items, String targetContainer, int index) {
 		List<Item> distinct = new ArrayList<>(new LinkedHashSet<>(items));
 		if (moveProblem(distinct, targetContainer) != null) {

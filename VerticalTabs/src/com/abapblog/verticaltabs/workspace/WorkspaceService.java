@@ -101,6 +101,7 @@ public final class WorkspaceService {
 					.getWorkbenchWindowCount() > 0) {
 				try {
 					ConsoleRescue.install();
+					com.abapblog.verticaltabs.handlers.SaveConsole.installMenuHooks();
 				} catch (LinkageError | RuntimeException e) {
 					// no DBeaver: no consoles
 				}
@@ -131,9 +132,25 @@ public final class WorkspaceService {
 	// ------------------------------------------------------------ tab events
 
 	public void registerTab(String key, IEditorReference ref) {
+		boolean isNew = model.tab(key) == null;
 		model.ensureTab(key);
+		if (isNew && key.startsWith(EditorKey.MEM)) {
+			fileConsole(key);
+		}
 		updateMeta(key, ref);
 		attach(key, ref);
+	}
+
+	/** A SQL console has no file, so no place on disk: the panel lists it under the active project. */
+	private void fileConsole(String key) {
+		try {
+			String active = NewScript.activeFolder();
+			if (active != null && model.hasFolder(active) && !model.folder(active).archived()) {
+				model.placeQuietly(java.util.List.of(WorkspaceModel.Item.tab(key)), active);
+			}
+		} catch (LinkageError | RuntimeException e) {
+			// no project to file it under: it stays at the top
+		}
 	}
 
 	/** Refreshes name and connection in the index (cheap, in-memory only). */
