@@ -1094,6 +1094,98 @@ final class Suite {
 				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("folder copy"), "target file was overwritten");
 			}
 		});
+		test("disk: moves in quick succession all land where the panel says, nothing is lost", () -> {
+			IFile[] f = new IFile[4];
+			String[] k = new String[4];
+			for (int i = 0; i < 4; i++) {
+				f[i] = script("rapid_" + i + ".sql", "-- rapid " + i + "\n");
+				k[i] = key(f[i]);
+				model().ensureTab(k[i]);
+			}
+			String f1 = model().createFolder(WorkspaceModel.ROOT, "RapidOne");
+			String f2 = model().createFolder(WorkspaceModel.ROOT, "RapidTwo");
+			// a user's moves are at least a drag apart; each one is a job that must finish before the next starts
+			Runnable[] steps = {
+					() -> model().move(List.of(Item.tab(k[0])), f1, -1),
+					() -> model().move(List.of(Item.tab(k[1])), f2, -1),
+					() -> model().move(List.of(Item.tab(k[2]), Item.tab(k[3])), f1, -1) };
+			for (Runnable step : steps) {
+				com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(step);
+				check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
+				pump(400);
+			}
+			String k0 = key(scripts().getFolder("RapidOne").getFile("rapid_0.sql"));
+			check(waitFor(() -> model().tab(k0) != null, 5000), "row did not follow the first move");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(k0)), f2, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "moves did not finish");
+			pump(3500);
+			String[] want = { "RapidTwo", "RapidTwo", "RapidOne", "RapidOne" };
+			for (int i = 0; i < 4; i++) {
+				IFile at = scripts().getFolder(want[i]).getFile("rapid_" + i + ".sql");
+				check(at.exists(), "rapid_" + i + ".sql is not in " + want[i] + " on disk");
+				var t = model().tab(key(at));
+				check(t != null && model().folder(t.container()).name().equals(want[i]), "panel disagrees for rapid_" + i + ": " + (t == null ? "no row" : model().pathOf(t.container())));
+				check(new String(at.getContents().readAllBytes(), StandardCharsets.UTF_8).contains("rapid " + i), "content of rapid_" + i + " changed");
+			}
+		});
+
+		test("disk: a script with unsaved text stays in its folder when moved, and the panel says so", () -> {
+			com.abapblog.verticaltabs.Activator.getDefault().getPreferenceStore()
+					.setValue(com.abapblog.verticaltabs.preferences.PreferenceConstants.FILE_NEW_SCRIPTS, false);
+			IFile a = script("dirty_a.sql", "-- a\n");
+			IEditorPart e = open(a);
+			doc(e).replace(0, 0, "-- unsaved\n");
+			String fd = model().createFolder(WorkspaceModel.ROOT, "DirtyTarget");
+			String k = key(a);
+			model().ensureTab(k);
+			answerDialog("Scripts not moved on disk", null, "OK");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(k)), fd, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 10000), "job did not finish");
+			pump(3500);
+			check(a.exists() && e.isDirty() && doc(e).get().startsWith("-- unsaved"), "file or unsaved text changed");
+			var t = model().tab(k);
+			check(t != null && WorkspaceModel.ROOT.equals(t.container()), "panel and disk disagree: " + (t == null ? "no row" : model().pathOf(t.container())));
+			check(dialogsSeen.contains("Scripts not moved on disk"), "the user was not told: " + dialogsSeen);
+			e.doSave(new org.eclipse.core.runtime.NullProgressMonitor());
+			page.closeEditor(e, false);
+		});
+
+		test("disk: folders whose names differ only in case keep every script (Windows folds case)", () -> {
+			IFile u = script("case_u.sql", "-- upper\n");
+			IFile l = script("case_l.sql", "-- lower\n");
+			String ku = key(u), kl = key(l);
+			model().ensureTab(ku);
+			model().ensureTab(kl);
+			String up = model().createFolder(WorkspaceModel.ROOT, "CaseBox");
+			String lo = model().createFolder(WorkspaceModel.ROOT, "casebox");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(ku)), up, -1));
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(kl)), lo, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "moves did not finish");
+			pump(3500);
+			int found = 0;
+			for (var member : scripts().members()) {
+				if (member instanceof IFolder d && d.getName().equalsIgnoreCase("casebox")) {
+					for (var m2 : d.members()) {
+						if (m2.getName().startsWith("case_")) {
+							found++;
+						}
+					}
+				}
+			}
+			check(scripts().getFile("case_u.sql").exists() || found >= 1, "case_u.sql vanished");
+			check(found == 2 || (scripts().getFile("case_u.sql").exists() || scripts().getFile("case_l.sql").exists()), "a script vanished");
+			int total = 0;
+			for (String n : new String[] { "case_u.sql", "case_l.sql" }) {
+				total += findAnywhere(scripts(), n) ? 1 : 0;
+			}
+			check(total == 2, "a script file is missing on disk, found " + total + " of 2");
+			for (String kk : model().tabKeys()) {
+				if (kk.contains("/case_")) {
+					check(fileAt(kk), "the panel lists a script that has no file: " + kk);
+				}
+			}
+		});
+
 	}
 
 	// ------------------------------------------------------------------ consoles (Ctrl+S, File > Save, Save All)
@@ -1316,6 +1408,22 @@ final class Suite {
 			pump(800);
 			check(com.abapblog.verticaltabs.workspace.ScriptTrash.list().size() == before, "an empty console was kept");
 		});
+	}
+
+	private static boolean findAnywhere(IFolder dir, String name) throws org.eclipse.core.runtime.CoreException {
+		for (var m : dir.members()) {
+			if (m instanceof IFolder d && findAnywhere(d, name)) {
+				return true;
+			}
+			if (m instanceof IFile f && f.getName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean fileAt(String key) {
+		return ResourcesPlugin.getWorkspace().getRoot().getFile(new org.eclipse.core.runtime.Path(key.substring("file:".length()))).exists();
 	}
 
 	private void closeRestart() {

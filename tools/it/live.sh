@@ -3,12 +3,12 @@
 # It builds the plug-in and the test bundle from source, installs both into a COPY of DBeaver CE with DBeaver's own
 # p2 director and runs the suite phases in a real workbench. Never use it on a machine whose DBeaver you work in:
 # it starts DBeaver instances and, at the end of a phase, closes them.
-#   DBEAVER_HOME=<unpacked DBeaver CE> tools/it/live.sh [phases...]     default: main restart closefolder closerestart disk
+#   DBEAVER_HOME=<unpacked DBeaver CE> tools/it/live.sh [phases...]     default: main restart closefolder closerestart disk console
 # Output: build/live/out (it-<phase>.txt, screenshots, logs). Exit status 1 if a phase failed or timed out.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 H=${DBEAVER_HOME:?set DBEAVER_HOME to an unpacked DBeaver CE}
-PHASES=${*:-main restart closefolder closerestart disk}
+PHASES=${*:-main restart closefolder closerestart disk console}
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) WIN=1; SEP=";"; GUI="$H/dbeaver.exe"; CON="$H/dbeaverc.exe"; p() { cygpath -m "$1"; } ;;
   *) WIN=0; SEP=":"; GUI="$H/dbeaver"; CON="$H/dbeaver"; p() { printf '%s' "$1"; } ;;

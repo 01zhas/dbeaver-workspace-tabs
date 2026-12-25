@@ -400,9 +400,9 @@ public final class DiskSync {
 				if (!skipped.isEmpty() && org.eclipse.ui.PlatformUI.isWorkbenchRunning()) {
 					Display d = org.eclipse.ui.PlatformUI.getWorkbench().getDisplay();
 					d.asyncExec(() -> MessageDialog.openInformation(d.getActiveShell(), "Scripts not moved on disk",
-							"These scripts moved in the panel but their files stay where they are:\n\n"
+							"These scripts cannot be moved now, so they go back to the folder their file is in:\n\n"
 									+ String.join("\n", skipped.subList(0, Math.min(10, skipped.size())))
-									+ "\n\nSave the script, then move it again."));
+									+ "\n\nSave the script (unsaved text), or make the name free, then move it again."));
 				}
 			}
 		});
