@@ -1094,6 +1094,22 @@ final class Suite {
 				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("folder copy"), "target file was overwritten");
 			}
 		});
+		test("disk: a state with virtual folders (older versions) keeps its layout, the first import moves the files", () -> {
+			IFile a = script("leg_a.sql", "-- a\n");
+			String k = key(a);
+			model().ensureTab(k);
+			String f = model().createFolder(WorkspaceModel.ROOT, "LegacyBox");
+			model().move(List.of(Item.tab(k)), f, -1); // a folder assignment that exists in the panel only
+			com.abapblog.verticaltabs.workspace.DiskSync.forgetMigration();
+			com.abapblog.verticaltabs.workspace.DiskSync.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+			IFile moved = scripts().getFolder("LegacyBox").getFile("leg_a.sql");
+			check(waitFor(() -> moved.exists(), 10000), "the file was not moved to match the panel");
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 10000), "move did not finish");
+			pump(3500);
+			var t = model().tab(key(moved));
+			check(t != null && f.equals(t.container()), "the folder layout was lost: " + (t == null ? "no row" : model().pathOf(t.container())));
+		});
+
 		test("disk: moves in quick succession all land where the panel says, nothing is lost", () -> {
 			IFile[] f = new IFile[4];
 			String[] k = new String[4];

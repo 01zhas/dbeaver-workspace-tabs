@@ -115,6 +115,9 @@ public final class DiskSync {
 			return 0; // a move started from the panel is still running: reading the disk now would undo it
 		}
 		WorkspaceModel m = WorkspaceService.get().model();
+		if (!migrated() && migrateLegacyFolders(m, isOpen)) {
+			return 0; // the files are being moved to match the panel; the next pass reads the result
+		}
 		int[] added = { 0 };
 		try {
 			seen.clear();
@@ -124,6 +127,57 @@ public final class DiskSync {
 			// a folder that cannot be read is skipped
 		}
 		return added[0];
+	}
+
+	private static final String MIGRATED = "mirrorMigrated";
+
+	private static org.eclipse.core.runtime.preferences.IEclipsePreferences prefs() {
+		return org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.abapblog.verticaltabs");
+	}
+
+	private static boolean migrated() {
+		return prefs().getBoolean(MIGRATED, false);
+	}
+
+	/** Test hook: the next import behaves like the first one after an update from a version with virtual folders. */
+	public static void forgetMigration() {
+		prefs().remove(MIGRATED);
+	}
+
+	/**
+	 * Versions before the Scripts mirror kept panel folders virtual: the files all sat in Scripts. The first import
+	 * after such an update would read that as "the disk wins" and pull every script out of its folder. Once, the
+	 * files are moved to match the panel instead (never overwriting, scripts with unsaved text stay and are reported).
+	 * Returns true when files were queued.
+	 */
+	private static boolean migrateLegacyFolders(WorkspaceModel m, Predicate<String> isOpen) {
+		prefs().putBoolean(MIGRATED, true);
+		try {
+			prefs().flush();
+		} catch (org.osgi.service.prefs.BackingStoreException e) {
+			// done again at the next start, which moves nothing new
+		}
+		IFolder root = scriptsRoot();
+		List<String> keys = new ArrayList<>();
+		for (String key : m.tabKeys()) {
+			IFile file = fileOf(key);
+			var t = m.tab(key);
+			if (file == null || t == null || WorkspaceModel.ROOT.equals(t.container()) || !file.exists()
+					|| !root.getFullPath().isPrefixOf(file.getFullPath())) {
+				continue;
+			}
+			String want = String.join("/", diskPath(m, t.container()));
+			String have = root.getFullPath().segmentCount() >= file.getFullPath().segmentCount() - 1 ? ""
+					: file.getFullPath().removeFirstSegments(root.getFullPath().segmentCount()).removeLastSegments(1).toString();
+			if (!want.equals(have)) {
+				keys.add(key);
+			}
+		}
+		if (keys.isEmpty()) {
+			return false;
+		}
+		reconcile(keys, com.abapblog.verticaltabs.handlers.DiskSyncUi::dirty);
+		return true;
 	}
 
 	/** Moves started from the panel that have not finished. */
