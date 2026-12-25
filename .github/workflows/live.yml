@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p dl unpack
           [ -f "dl/${{ matrix.asset }}" ] || curl -fsSL -o "dl/${{ matrix.asset }}" "https://github.com/dbeaver/dbeaver/releases/download/26.2.4/${{ matrix.asset }}"
-          case "${{ matrix.asset }}" in *.zip) unzip -q "dl/${{ matrix.asset }}" -d unpack ;; *) tar xzf "dl/${{ matrix.asset }}" -C unpack ;; esac
+          case "${{ matrix.asset }}" in *.zip) (cd unpack && jar xf "../dl/${{ matrix.asset }}") ;; *) tar xzf "dl/${{ matrix.asset }}" -C unpack ;; esac
           echo "DBEAVER_HOME=$PWD/unpack/dbeaver" >> "$GITHUB_ENV"
       - name: Live suite
         run: tools/it/live.sh
