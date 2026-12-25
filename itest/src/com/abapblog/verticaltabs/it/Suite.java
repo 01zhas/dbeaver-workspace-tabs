@@ -1150,7 +1150,7 @@ final class Suite {
 			page.closeEditor(e, false);
 		});
 
-		test("disk: folders whose names differ only in case keep every script (Windows folds case)", () -> {
+		test("disk: folders whose names differ only in case are one folder, every script is kept", () -> {
 			IFile u = script("case_u.sql", "-- upper\n");
 			IFile l = script("case_l.sql", "-- lower\n");
 			String ku = key(u), kl = key(l);
@@ -1158,31 +1158,17 @@ final class Suite {
 			model().ensureTab(kl);
 			String up = model().createFolder(WorkspaceModel.ROOT, "CaseBox");
 			String lo = model().createFolder(WorkspaceModel.ROOT, "casebox");
+			check(up.equals(lo), "two panel folders for one directory");
 			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(ku)), up, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
+			pump(400);
 			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(kl)), lo, -1));
-			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "moves did not finish");
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
 			pump(3500);
-			int found = 0;
-			for (var member : scripts().members()) {
-				if (member instanceof IFolder d && d.getName().equalsIgnoreCase("casebox")) {
-					for (var m2 : d.members()) {
-						if (m2.getName().startsWith("case_")) {
-							found++;
-						}
-					}
-				}
-			}
-			check(scripts().getFile("case_u.sql").exists() || found >= 1, "case_u.sql vanished");
-			check(found == 2 || (scripts().getFile("case_u.sql").exists() || scripts().getFile("case_l.sql").exists()), "a script vanished");
-			int total = 0;
 			for (String n : new String[] { "case_u.sql", "case_l.sql" }) {
-				total += findAnywhere(scripts(), n) ? 1 : 0;
-			}
-			check(total == 2, "a script file is missing on disk, found " + total + " of 2");
-			for (String kk : model().tabKeys()) {
-				if (kk.contains("/case_")) {
-					check(fileAt(kk), "the panel lists a script that has no file: " + kk);
-				}
+				check(scripts().getFolder("CaseBox").getFile(n).exists(), n + " is not in the folder on disk");
+				var t = model().tab(key(scripts().getFolder("CaseBox").getFile(n)));
+				check(t != null && up.equals(t.container()), "panel disagrees for " + n);
 			}
 		});
 
@@ -1399,7 +1385,8 @@ final class Suite {
 			check(entry != null, "no console entry in " + com.abapblog.verticaltabs.workspace.ScriptTrash.list());
 			check(new String(entry.file().getContents().readAllBytes(), StandardCharsets.UTF_8).contains("rescue-me"), "kept text differs");
 			IFile back = com.abapblog.verticaltabs.workspace.ScriptTrash.restore(entry);
-			check(back != null && back.exists(), "restore failed");
+			check(back != null && back.exists(), "restore failed: entry " + entry.file().getFullPath() + " original " + entry.originalPath()
+					+ " back=" + back + " entryStillThere=" + entry.file().exists());
 		});
 		test("an empty console is not kept and not saved", () -> {
 			IEditorPart c = openConsole("");
@@ -2140,6 +2127,9 @@ final class Suite {
 			robot(r -> {
 				r.mouseMove(p.x, p.y);
 				r.delay(300);
+				var at = java.awt.MouseInfo.getPointerInfo().getLocation();
+				log("info robot double click at " + p + ", pointer is at " + at + ", display " + display.getBounds()
+						+ ", dpi " + display.getDPI() + ", row " + row.getText(0));
 				for (int i = 0; i < 2; i++) {
 					r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
 					r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);

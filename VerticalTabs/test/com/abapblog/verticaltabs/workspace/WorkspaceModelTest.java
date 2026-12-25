@@ -258,4 +258,20 @@ class WorkspaceModelTest {
 		assertTrue(back.tab(t("x").id()).archived());
 		assertFalse(back.setArchived(List.of(Item.folder("missing")), true));
 	}
+
+	@Test
+	void folderNamesAreUniqueByTheirDirectory() {
+		WorkspaceModel m = new WorkspaceModel();
+		String sales = m.createFolder(WorkspaceModel.ROOT, "Sales");
+		assertEquals(sales, m.createFolder(WorkspaceModel.ROOT, "sales"), "case only: the same directory, the same folder");
+		assertEquals(sales, m.createFolder(WorkspaceModel.ROOT, "SALES "), "a trailing space is not a name");
+		String a = m.createFolder(WorkspaceModel.ROOT, "a:b");
+		assertEquals(a, m.createFolder(WorkspaceModel.ROOT, "a_b"), "':' becomes '_' on disk");
+		assertEquals(2, m.folders().size());
+		String other = m.createFolder(WorkspaceModel.ROOT, "Other");
+		assertFalse(m.renameFolder(other, "SALES"), "rename into a taken name is refused");
+		assertTrue(m.renameFolder(sales, "SALES"), "a folder may change the case of its own name");
+		String nested = m.createFolder(sales, "Sales");
+		assertNotEquals(sales, nested, "the same name one level down is another directory");
+	}
 }

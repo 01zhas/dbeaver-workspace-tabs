@@ -302,6 +302,10 @@ public final class WorkspaceModel {
 		if (clean.isEmpty() || folders.containsKey(id)) {
 			throw new IllegalArgumentException("Invalid folder");
 		}
+		String same = siblingWithSameDiskName(parentId, clean, null);
+		if (same != null) {
+			return same; // the folder is the directory below Scripts: one name, one folder
+		}
 		checkpoint("Create folder");
 		Folder f = new Folder(id, clean);
 		f.parent = parentId;
@@ -312,10 +316,25 @@ public final class WorkspaceModel {
 		return id;
 	}
 
+	/**
+	 * Id of a folder next to the place of {@code name} whose directory below Scripts is the same one: names that
+	 * differ only in case (Windows and macOS fold case) or in characters a directory name cannot hold.
+	 */
+	public String siblingWithSameDiskName(String parentId, String name, String exceptId) {
+		String key = DiskSync.diskName(cleanName(name)).toLowerCase(java.util.Locale.ROOT);
+		for (Item i : children.getOrDefault(parentId, List.of())) {
+			if (i.kind() == Kind.FOLDER && !i.id().equals(exceptId)
+					&& DiskSync.diskName(folders.get(i.id()).name).toLowerCase(java.util.Locale.ROOT).equals(key)) {
+				return i.id();
+			}
+		}
+		return null;
+	}
+
 	public boolean renameFolder(String id, String name) {
 		Folder f = folders.get(id);
 		String clean = cleanName(name);
-		if (f == null || clean.isEmpty() || clean.equals(f.name)) {
+		if (f == null || clean.isEmpty() || clean.equals(f.name) || siblingWithSameDiskName(f.parent, clean, id) != null) {
 			return false;
 		}
 		checkpoint("Rename folder");

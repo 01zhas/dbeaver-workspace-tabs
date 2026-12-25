@@ -157,6 +157,11 @@ public final class ScriptTrash {
 			removeEmpty(stampDir);
 			return scripts.getWorkspace().getRoot().getFile(target);
 		} catch (CoreException | LinkageError | RuntimeException ex) {
+			try {
+				com.abapblog.verticaltabs.Activator.getDefault().getLog().warn("Restore of " + e.originalPath() + " failed: " + ex, ex);
+			} catch (RuntimeException | LinkageError logging) {
+				// nothing more to do
+			}
 			return null;
 		}
 	}
