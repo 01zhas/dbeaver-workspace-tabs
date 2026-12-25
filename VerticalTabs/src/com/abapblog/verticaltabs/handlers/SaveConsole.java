@@ -110,6 +110,9 @@ public class SaveConsole extends AbstractHandler {
 	public static String problem(IFolder dir, String typed) {
 		String name = typed == null ? "" : typed.strip();
 		String p = RenameService.problem(name);
+		if (p == null && DiskSync.isWindowsReserved(name)) {
+			p = "Windows reserves this name (CON, AUX, NUL, COM1...). Choose another.";
+		}
 		if (p == null && dir != null && dir.exists() && dir.findMember(fileName(name)) != null) {
 			p = "A script with this name already exists in the project.";
 		}

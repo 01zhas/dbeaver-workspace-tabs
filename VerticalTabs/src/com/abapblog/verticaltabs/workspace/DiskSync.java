@@ -74,6 +74,11 @@ public final class DiskSync {
 	private static final java.util.regex.Pattern WINDOWS_RESERVED = java.util.regex.Pattern
 			.compile("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
 
+	/** True for CON, AUX, COM1 ... : Windows reserves them with any extension. */
+	public static boolean isWindowsReserved(String name) {
+		return WINDOWS_RESERVED.matcher(name.strip()).matches();
+	}
+
 	/** A folder name usable as a directory name on Windows, macOS and Linux. */
 	public static String diskName(String name) {
 		String n = name.replaceAll("[\\\\/:*?\"<>|\\u0000-\\u001f]", "_").trim();

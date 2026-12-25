@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test;
 class SaveConsoleTest {
 	@Test
 	void emptyOrBadNameIsRefused() {
+		assertNotNull(SaveConsole.problem(null, "CON"));
+		assertNotNull(SaveConsole.problem(null, "aux.sql"));
+		assertNull(SaveConsole.problem(null, "console"));
 		assertNotNull(SaveConsole.problem(null, ""));
 		assertNotNull(SaveConsole.problem(null, "   "));
 		assertNotNull(SaveConsole.problem(null, "a:b"));
