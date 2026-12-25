@@ -294,6 +294,9 @@ final class Suite {
 	private void shot(String name) {
 		try { // a real X11 capture also shows separate top-level windows such as the hover popup
 			pump(300);
+			if (robotInput()) {
+				throw new IOException("no scrot");
+			}
 			Process pr = new ProcessBuilder("scrot", "-o", out.resolve("shot-" + name + ".png").toString()).inheritIO().start();
 			if (pr.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && pr.exitValue() == 0) {
 				return;
@@ -953,7 +956,7 @@ final class Suite {
 					"active folder not used for a script without folder");
 			check("_".equals(com.abapblog.verticaltabs.workspace.NewScript.diskNameForTest("..")), "unsafe name");
 		});
-		test("a real double click on a folder row (xdotool) activates it", () -> {
+		test("a real double click on a folder row (real pointer) activates it", () -> {
 			IFile r1 = script("dc_1.sql", "-- 1\nselect 1;\n");
 			IFile r2 = script("dc_2.sql", "-- 2\nselect 1;\n");
 			open(r1);
@@ -1747,6 +1750,27 @@ final class Suite {
 		cmd.addAll(List.of("mousemove", "" + b.x, "" + b.y, "sleep", "0.5", "mousemove", "" + (b.x + 3), "" + b.y, "sleep", "0.5",
 				"mousemove", "" + b.x, "" + b.y, "sleep", "0.8", "mouseup", "1"));
 		log("info drag from " + a + " to " + b + " (" + to.getText(0) + "), tree on screen " + tree().getDisplay().map(tree().getParent(), null, tree().getBounds()));
+		if (robotInput()) {
+			robot(r -> {
+				r.mouseMove(a.x, a.y);
+				r.delay(300);
+				r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+				r.delay(300);
+				for (int i = 1; i <= 10; i++) {
+					r.mouseMove(a.x + (b.x - a.x) * i / 10 + (i % 2) * 4, a.y + (b.y - a.y) * i / 10);
+					r.delay(80);
+				}
+				r.mouseMove(b.x, b.y);
+				r.delay(500);
+				r.mouseMove(b.x + 3, b.y);
+				r.delay(500);
+				r.mouseMove(b.x, b.y);
+				r.delay(800);
+				r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+			});
+			pump(800);
+			return;
+		}
 		try {
 			Process p = new ProcessBuilder(cmd).inheritIO().start();
 			waitFor(() -> !p.isAlive(), 10_000);
@@ -1756,8 +1780,43 @@ final class Suite {
 		pump(800);
 	}
 
+	/** Linux drives the pointer through XTEST (xdotool); elsewhere java.awt.Robot posts real OS input. */
+	private static boolean robotInput() {
+		return !System.getProperty("os.name", "").toLowerCase().contains("linux");
+	}
+
+	private interface RobotBody {
+		void run(java.awt.Robot r);
+	}
+
+	private void robot(RobotBody body) {
+		try {
+			var r = new java.awt.Robot();
+			r.setAutoDelay(10);
+			// the Robot blocks the UI thread otherwise: run it aside and keep the event loop going
+			Thread t = new Thread(() -> body.run(r), "itest-robot");
+			t.start();
+			waitFor(() -> !t.isAlive(), 20_000);
+		} catch (java.awt.AWTException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	private void doubleClick(TreeItem row) {
 		Point p = middleOf(row);
+		if (robotInput()) {
+			robot(r -> {
+				r.mouseMove(p.x, p.y);
+				r.delay(300);
+				for (int i = 0; i < 2; i++) {
+					r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+					r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+					r.delay(80);
+				}
+			});
+			pump(1500);
+			return;
+		}
 		try {
 			Process pr = new ProcessBuilder("xdotool", "mousemove", "" + p.x, "" + p.y, "sleep", "0.3", "click", "--repeat", "2",
 					"--delay", "80", "1").inheritIO().start();
@@ -1770,6 +1829,23 @@ final class Suite {
 
 	private void click(TreeItem row, boolean ctrl) {
 		Point p = middleOf(row);
+		if (robotInput()) {
+			robot(r -> {
+				r.mouseMove(p.x, p.y);
+				r.delay(200);
+				if (ctrl) {
+					r.keyPress(java.awt.event.KeyEvent.VK_CONTROL);
+				}
+				r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+				r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+				r.delay(200);
+				if (ctrl) {
+					r.keyRelease(java.awt.event.KeyEvent.VK_CONTROL);
+				}
+			});
+			pump(900);
+			return;
+		}
 		var cmd = new ArrayList<>(List.of("xdotool", "mousemove", "" + p.x, "" + p.y, "sleep", "0.2"));
 		if (ctrl) {
 			cmd.addAll(List.of("keydown", "ctrl", "sleep", "0.1"));

@@ -1,0 +1,41 @@
+name: Live
+# The integration suite in a real DBeaver workbench on the runner (no Docker): Linux under Xvfb, Windows on the
+# runner's own desktop. Starts only DBeaver copies it unpacks itself.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['VerticalTabs/**', 'itest/**', 'tools/it/**', '.github/workflows/live.yml']
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, asset: dbeaver-ce-26.2.4-linux-x86_64.tar.gz}
+          - {os: windows-latest, asset: dbeaver-ce-26.2.4-windows-x86_64.zip}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Linux desktop tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool openbox scrot x11-utils
+      - uses: actions/cache@v4
+        with: {path: dl, key: "${{ matrix.asset }}"}
+      - name: Get DBeaver CE 26.2.4 (test target, unpacked into its own folder)
+        run: |
+          mkdir -p dl unpack
+          [ -f "dl/${{ matrix.asset }}" ] || curl -fsSL -o "dl/${{ matrix.asset }}" "https://github.com/dbeaver/dbeaver/releases/download/26.2.4/${{ matrix.asset }}"
+          case "${{ matrix.asset }}" in *.zip) unzip -q "dl/${{ matrix.asset }}" -d unpack ;; *) tar xzf "dl/${{ matrix.asset }}" -C unpack ;; esac
+          echo "DBEAVER_HOME=$PWD/unpack/dbeaver" >> "$GITHUB_ENV"
+      - name: Live suite
+        run: tools/it/live.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "live-${{ matrix.os }}", path: build/live/out, retention-days: 7}

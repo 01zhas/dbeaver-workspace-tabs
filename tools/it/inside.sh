@@ -28,25 +28,7 @@ printf '%s\n' eclipse.preferences.version=1 REUSE_OPEN_EDITORS_BOOLEAN=false >"$
 # key and mouse events; choose the Ghost provider as the dialog's default answer would.
 printf '%s\n' eclipse.preferences.version=1 welcomeSeen=true providerPrompted=true completionProvider=ghost \
   >"$settings/dev.sqlghost.dbeaver.prefs"
-python3 -I - "$WS/General" <<'PY'
-import json, sys
-p = sys.argv[1]
-def c(name, typ, color=None):
-    cfg = {"host": "db.invalid", "port": "5432", "database": "none", "url": "jdbc:postgresql://db.invalid:5432/none",
-           "configurationType": "MANUAL", "type": typ, "auth-model": "native", "user": "nobody"}
-    if color:
-        cfg["color"] = color
-    return {"provider": "postgresql", "driver": "postgres-jdbc", "name": name, "save-password": True, "configuration": cfg}
-conn = {"it-pg": c("IT Postgres (unreachable)", "dev"), "it-dev": c("Local dev", "dev"), "it-test": c("Staging", "test"),
-        "it-prod": c("Production", "prod"), "it-custom": c("Reporting (teal)", "dev", "0,150,136")}
-json.dump({"folders": {}, "connections": conn}, open(f"{p}/.dbeaver/data-sources.json", "w"), indent=1)
-bind = {"acceptance.sql": "it-pg", "second.sql": "it-pg", "col_dev.sql": "it-dev", "col_test.sql": "it-test",
-        "col_prod.sql": "it-prod", "col_custom.sql": "it-custom"}
-for n in list(bind) + ["col_none.sql"]:
-    open(f"{p}/Scripts/{n}", "w").write("-- " + n + "\nselect 1;\n")
-json.dump({"resources": {f"Scripts/{n}": {"default-datasource": d} for n, d in bind.items()}},
-          open(f"{p}/.dbeaver/project-metadata.json", "w"), indent=1)
-PY
+python3 -I /it/seed.py "$WS/General"
 export DISPLAY=:99 NO_AT_BRIDGE=1 WORKSPACETABS_ITEST=1 WORKSPACETABS_OUT=$OUT
 Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
 for _ in $(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.2; done 2>/dev/null || sleep 2
