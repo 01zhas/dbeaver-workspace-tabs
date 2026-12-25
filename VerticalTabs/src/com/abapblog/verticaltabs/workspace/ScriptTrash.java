@@ -71,6 +71,27 @@ public final class ScriptTrash {
 		}
 	}
 
+	/** Keeps text (a closed console) as if the script {@code originalPath} below Scripts had been deleted now. */
+	public static IFile keepText(String originalPath, byte[] text) {
+		try {
+			IFolder scripts = DiskSync.scriptsRoot();
+			if (scripts == null) {
+				return null;
+			}
+			IPath rel = new Path(originalPath);
+			IFolder dir = trashRoot(scripts, true).getFolder(newStamp());
+			for (int i = 0; i < rel.segmentCount() - 1; i++) {
+				dir = dir.getFolder(rel.segment(i));
+			}
+			mkdirs(dir);
+			IFile f = dir.getFile(rel.lastSegment());
+			f.create(new java.io.ByteArrayInputStream(text), true, null);
+			return f;
+		} catch (CoreException | LinkageError | RuntimeException e) {
+			return null;
+		}
+	}
+
 	public static String newStamp() {
 		return LocalDateTime.now().format(STAMP);
 	}
