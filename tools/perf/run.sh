@@ -67,4 +67,7 @@ fi
 export PERF_OUT=$(p "$OUT") PERF_EXIT=1
 "$APP/$GUI" -nosplash -nl en -data "$(p "$WS")" -f "$(p "$WS/General/Scripts/big.sql")" >"$OUT/dbeaver.log" 2>&1 &
 for _ in $(seq 240); do [[ -f "$OUT/perf.done" ]] && break; sleep 1; done
+# make sure this DBeaver copy is gone before the next run reuses the folder
+sleep 3
+if [[ $WIN == 1 ]]; then taskkill //F //IM dbeaver.exe >/dev/null 2>&1 || true; sleep 3; else pkill -f -- "-Dosgi.requiredJavaVersion" || true; sleep 2; fi
 if [[ -f "$OUT/perf-result.txt" ]]; then { echo "== $LABEL"; cat "$OUT/perf-result.txt"; } | tee "$OUT/perf-$LABEL.txt" "$PWD/perf-results/perf-$LABEL.txt" >/dev/null; cat "$PWD/perf-results/perf-$LABEL.txt"; else echo "no result for $LABEL"; tail -30 "$OUT/dbeaver.log"; exit 1; fi
