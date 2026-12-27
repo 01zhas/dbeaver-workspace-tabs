@@ -28,6 +28,11 @@ public final class NewScript {
 		WorkspaceService ws = WorkspaceService.get();
 		if (ws != null && folderId != null && ws.model().hasFolder(folderId)) {
 			prefs().put(ACTIVE_KEY, String.join("/", ws.model().pathOf(folderId)));
+			try {
+				prefs().flush(); // survive a killed DBeaver
+			} catch (org.osgi.service.prefs.BackingStoreException e) {
+				// kept in memory, saved at shutdown
+			}
 		}
 		listeners.forEach(Runnable::run);
 	}
@@ -58,6 +63,14 @@ public final class NewScript {
 			return activeFolder;
 		}
 		String saved = prefs().get(ACTIVE_KEY, null);
+		if (saved == null) {
+			// nobody chose a project yet: the one whose scripts are open is the one being worked in
+			String implicit = busiestProject(m);
+			if (implicit != null) {
+				setActiveFolder(implicit);
+				return implicit;
+			}
+		}
 		if (saved != null) {
 			String parent = WorkspaceModel.ROOT;
 			for (String name : saved.split("/")) {
@@ -76,6 +89,23 @@ public final class NewScript {
 			return parent;
 		}
 		return null;
+	}
+
+	/** Top-level, not archived folder with the most open scripts (first in panel order on a tie); null if none. */
+	static String busiestProject(WorkspaceModel m) {
+		String best = null;
+		int bestCount = 0;
+		for (WorkspaceModel.Item i : m.childrenOf(WorkspaceModel.ROOT)) {
+			if (i.kind() != WorkspaceModel.Kind.FOLDER || m.folder(i.id()).archived()) {
+				continue;
+			}
+			int n = m.countTabs(i.id(), k -> m.tab(k) != null && !m.tab(k).closed());
+			if (n > bestCount) {
+				best = i.id();
+				bestCount = n;
+			}
+		}
+		return best;
 	}
 
 	/**
@@ -123,7 +153,8 @@ public final class NewScript {
 		if (ask.open() != org.eclipse.jface.window.Window.OK) {
 			return null;
 		}
-		return m.createFolder(WorkspaceModel.ROOT, ask.getValue());
+		String same = m.siblingWithSameDiskName(WorkspaceModel.ROOT, ask.getValue(), null);
+		return same != null ? same : m.createFolder(WorkspaceModel.ROOT, ask.getValue()); // the user named an existing project
 	}
 
 	/** A folder name usable as a directory name. */

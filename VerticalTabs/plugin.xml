@@ -405,6 +405,11 @@
          id="com.abapblog.verticaltabs.commands.openPreferences"
          point="org.eclipse.ui.commands">
       <command
+            id="com.abapblog.verticaltabs.commands.saveConsole"
+            name="Save (SQL console asks for a name)"
+            defaultHandler="com.abapblog.verticaltabs.handlers.SaveConsole">
+      </command>
+      <command
             category="com.abapblog.verticaltabs.commands.category"
             defaultHandler="com.abapblog.verticaltabs.handlers.SortCommand"
             id="com.abapblog.verticaltabs.commands.sort"
@@ -661,6 +666,12 @@
    </extension>
    <extension
          point="org.eclipse.ui.bindings">
+      <key
+            commandId="com.abapblog.verticaltabs.commands.saveConsole"
+            contextId="org.jkiss.dbeaver.ui.editors.sql"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+            sequence="M1+S">
+      </key>
       <key
             commandId="com.abapblog.verticaltabs.commands.newScript"
             contextId="com.abapblog.verticaltabs.view.context"

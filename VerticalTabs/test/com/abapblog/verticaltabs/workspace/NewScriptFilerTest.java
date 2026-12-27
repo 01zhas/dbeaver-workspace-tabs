@@ -15,8 +15,8 @@ class NewScriptFilerTest {
 	}
 
 	@Test
-	void scriptWithTextIsNeverMoved() {
-		assertNull(NewScriptFiler.targetDir(ROOT, ROOT + "/pg-main/Script.sql", 12, "Sales", true));
+	void newScriptWithGeneratedTextMovesToo() {
+		assertEquals(ROOT + "/Sales", NewScriptFiler.targetDir(ROOT, ROOT + "/pg-main/Script.sql", 12, "Sales", true));
 	}
 
 	@Test
@@ -46,5 +46,23 @@ class NewScriptFilerTest {
 		assertEquals("_", DiskSync.diskName(".."));
 		assertEquals("Отчёты 2026", DiskSync.diskName("Отчёты 2026"));
 		assertEquals("console", DiskSync.diskName("console"));
+	}
+
+	@Test
+	void withoutChosenProjectTheOneWithOpenScriptsIsActive() {
+		WorkspaceModel m = new WorkspaceModel();
+		assertNull(NewScript.busiestProject(m));
+		String a = m.createFolder(WorkspaceModel.ROOT, "Sales");
+		String b = m.createFolder(WorkspaceModel.ROOT, "Marketing");
+		m.ensureTab("file:/p/x");
+		m.ensureTab("file:/p/y");
+		m.ensureTab("file:/p/z");
+		m.move(java.util.List.of(WorkspaceModel.Item.tab("file:/p/x")), a, -1);
+		m.move(java.util.List.of(WorkspaceModel.Item.tab("file:/p/y")), b, -1);
+		m.move(java.util.List.of(WorkspaceModel.Item.tab("file:/p/z")), b, -1);
+		assertEquals(b, NewScript.busiestProject(m));
+		m.setClosed("file:/p/y", true);
+		m.setClosed("file:/p/z", true);
+		assertEquals(a, NewScript.busiestProject(m));
 	}
 }

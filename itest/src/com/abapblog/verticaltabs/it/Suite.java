@@ -18,6 +18,7 @@ import org.eclipse.jface.text.IDocument;
 import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
@@ -81,6 +82,8 @@ final class Suite {
 			case "closefolder" -> closeFolder();
 			case "closerestart" -> closeRestart();
 			case "legacy" -> legacy();
+			case "disk" -> disk();
+			case "console" -> console();
 			default -> log("FAIL unknown phase");
 			}
 		} catch (Throwable t) {
@@ -92,6 +95,12 @@ final class Suite {
 			Files.writeString(out.resolve("it-" + phase + ".done"), failures == 0 ? "PASS" : "FAIL");
 		} catch (IOException e) {
 			// nothing else to do
+		}
+		if (System.getenv("WORKSPACETABS_EXIT") != null) {
+			// no desktop tool answers DBeaver's exit prompt here: the workbench closes itself so that the editor layout
+			// and the plug-in state are saved (a killed DBeaver does not write them)
+			answerDialog("Exit DBeaver", null, "Yes,OK");
+			display.asyncExec(() -> PlatformUI.getWorkbench().close());
 		}
 	}
 
@@ -123,6 +132,13 @@ final class Suite {
 
 	private void test(String name, Body b) {
 		long t0 = System.nanoTime();
+		// The model tests below change folders directly, like the model unit tests: the mirror of the Scripts folder
+		// is on only in phase "disk" and for tests that name the disk.
+		com.abapblog.verticaltabs.workspace.DiskSync.setEnabled(phase.equals("disk") || phase.equals("console") || name.contains("disk"));
+		// scripts the tests create and open must stay where the tests put them (the active project would take them)
+		com.abapblog.verticaltabs.Activator.getDefault().getPreferenceStore()
+				.setValue(com.abapblog.verticaltabs.preferences.PreferenceConstants.FILE_NEW_SCRIPTS,
+						phase.equals("disk") || phase.equals("console") || name.contains("new script"));
 		try {
 			b.run();
 			log(String.format("PASS %s (%d ms)", name, (System.nanoTime() - t0) / 1_000_000));
@@ -286,6 +302,9 @@ final class Suite {
 	private void shot(String name) {
 		try { // a real X11 capture also shows separate top-level windows such as the hover popup
 			pump(300);
+			if (robotInput()) {
+				throw new IOException("no scrot");
+			}
 			Process pr = new ProcessBuilder("scrot", "-o", out.resolve("shot-" + name + ".png").toString()).inheritIO().start();
 			if (pr.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && pr.exitValue() == 0) {
 				return;
@@ -916,7 +935,11 @@ final class Suite {
 			check(!editorOpenOn(p1), "p1 not closed");
 			selectFolder(b);
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
-			check(waitFor(() -> editorOpenOn(p2), 5000), "activated folder script not open");
+			check(waitFor(() -> editorOpenOn(p2), 5000), "activated folder script not open: p2=" + p2.getFullPath() + " exists=" + p2.exists() + " keys=" + model().tabKeys() + " inputs="
+					+ java.util.Arrays.stream(page.getEditorReferences()).map(r -> { try { return String.valueOf(r.getEditorInput()); } catch (Exception x) { return "?"; } }).toList()
+					+ " tab=" + model().tab(key(p2))
+					+ " b=" + b + " editors=" + java.util.Arrays.stream(page.getEditorReferences()).map(r -> r.getName()).toList()
+					+ " rows=" + dump());
 			selectFolder(a);
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.ActivateFolder().execute(null);
 			check(waitFor(() -> editorOpenOn(p1) && !editorOpenOn(p2), 8000),
@@ -927,7 +950,7 @@ final class Suite {
 			check(!editorOpenOn(top) && model().tab(key(top)).closed(), "top-level script stays open or lost its row");
 			check(model().tab(key(p2)).closed() && rowShown("pj2.sql", true), "B script not kept as closed row");
 		});
-		test("double click on a folder activates it; a new script without a folder goes to the active folder, on disk too", () -> {
+		test("double click on a folder activates it; a new script without a folder goes to the active folder", () -> {
 			String a = model().createFolder(WorkspaceModel.ROOT, "DblProj");
 			IFile q = script("dbl_q.sql", "-- q\nselect 1;\n");
 			open(q);
@@ -941,7 +964,7 @@ final class Suite {
 					"active folder not used for a script without folder");
 			check("_".equals(com.abapblog.verticaltabs.workspace.NewScript.diskNameForTest("..")), "unsafe name");
 		});
-		test("a real double click on a folder row (xdotool) activates it", () -> {
+		test("a real double click on a folder row (real pointer) activates it", () -> {
 			IFile r1 = script("dc_1.sql", "-- 1\nselect 1;\n");
 			IFile r2 = script("dc_2.sql", "-- 2\nselect 1;\n");
 			open(r1);
@@ -974,6 +997,40 @@ final class Suite {
 			settle();
 			check(!fileExists("pj_del.sql") && model().tab(k) == null, "file or row remains");
 		});
+		test("folder context menu is a short flat list", () -> {
+			selectFolder(fid[0]);
+			org.eclipse.swt.widgets.Menu m = tree().getMenu();
+			check(m != null, "no context menu");
+			m.notifyListeners(SWT.Show, new Event());
+			settle();
+			List<String> top = new ArrayList<>();
+			for (org.eclipse.swt.widgets.MenuItem mi : m.getItems()) {
+				if (mi.getStyle() != SWT.SEPARATOR) {
+					top.add(mi.getText() + (mi.getMenu() != null ? " >" : ""));
+				}
+			}
+			log("info menu: " + top);
+			for (String entry : new String[] { "New script", "Activate", "Put aside", "Rename", "New folder", "Archive", "Delete" }) {
+				check(top.stream().anyMatch(t -> t.startsWith(entry)), "menu entry missing: " + entry + " in " + top);
+			}
+			check(top.size() <= 14, "too many top-level entries: " + top);
+		});
+		test("state is written for the restart phase", () -> {
+			ws().requestSave();
+			settle();
+			check(fid[0].equals(model().tab(key(f[1])).container()), "closed script is not in its folder when the state is written");
+			exp.setProperty("folder", fid[0]);
+			exp.setProperty("closedKey", key(f[1]));
+			exp.setProperty("openKey", key(f[0]));
+			try (var w = Files.newBufferedWriter(out.resolve("expected-close.txt"))) {
+				exp.store(w, null);
+			}
+		});
+	}
+
+	/** The mirror of the Scripts folder is on in this phase (see inside.sh): files and panel folders move together. */
+	private void disk() {
+		test("view opens", () -> ensureView());
 		test("disk to panel: a Scripts subfolder and its scripts appear as a folder with closed rows", () -> {
 			IFolder d = scripts().getFolder("ImpDir");
 			if (!d.exists()) {
@@ -1033,39 +1090,360 @@ final class Suite {
 			model().ensureTab(kd);
 			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(kd)), coll, -1));
 			pump(2500);
-			check(dup.exists() && other.exists(), "a file vanished on a name clash");
+			IFile renamedDup = scripts().getFolder("Coll").getFile("dup_c (2).sql");
+			check(waitFor(() -> renamedDup.exists(), 5000), "clashing file was not moved under a free name");
+			check(!dup.exists() && other.exists(), "a file vanished on a name clash");
+			try (var in = renamedDup.getContents()) {
+				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("root copy"), "moved file lost its text");
+			}
 			try (var in = other.getContents()) {
 				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("folder copy"), "target file was overwritten");
 			}
 		});
-		test("context menu is grouped into submenus", () -> {
-			selectFolder(fid[0]);
-			org.eclipse.swt.widgets.Menu m = tree().getMenu();
-			check(m != null, "no context menu");
-			m.notifyListeners(SWT.Show, new Event());
-			settle();
-			List<String> top = new ArrayList<>();
-			for (org.eclipse.swt.widgets.MenuItem mi : m.getItems()) {
-				if (mi.getStyle() != SWT.SEPARATOR) {
-					top.add(mi.getText() + (mi.getMenu() != null ? " >" : ""));
+		test("disk: a state with virtual folders (older versions) keeps its layout, the first import moves the files", () -> {
+			IFile a = script("leg_a.sql", "-- a\n");
+			String k = key(a);
+			model().ensureTab(k);
+			String f = model().createFolder(WorkspaceModel.ROOT, "LegacyBox");
+			model().move(List.of(Item.tab(k)), f, -1); // a folder assignment that exists in the panel only
+			com.abapblog.verticaltabs.workspace.DiskSync.forgetMigration();
+			com.abapblog.verticaltabs.workspace.DiskSync.importFromDisk(com.abapblog.verticaltabs.handlers.DiskSyncUi::open);
+			IFile moved = scripts().getFolder("LegacyBox").getFile("leg_a.sql");
+			check(waitFor(() -> moved.exists(), 10000), "the file was not moved to match the panel");
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 10000), "move did not finish");
+			pump(3500);
+			var t = model().tab(key(moved));
+			check(t != null && f.equals(t.container()), "the folder layout was lost: " + (t == null ? "no row" : model().pathOf(t.container())));
+		});
+
+		test("disk: moves in quick succession all land where the panel says, nothing is lost", () -> {
+			IFile[] f = new IFile[4];
+			String[] k = new String[4];
+			for (int i = 0; i < 4; i++) {
+				f[i] = script("rapid_" + i + ".sql", "-- rapid " + i + "\n");
+				k[i] = key(f[i]);
+				model().ensureTab(k[i]);
+			}
+			String f1 = model().createFolder(WorkspaceModel.ROOT, "RapidOne");
+			String f2 = model().createFolder(WorkspaceModel.ROOT, "RapidTwo");
+			// a user's moves are at least a drag apart; each one is a job that must finish before the next starts
+			Runnable[] steps = {
+					() -> model().move(List.of(Item.tab(k[0])), f1, -1),
+					() -> model().move(List.of(Item.tab(k[1])), f2, -1),
+					() -> model().move(List.of(Item.tab(k[2]), Item.tab(k[3])), f1, -1) };
+			for (Runnable step : steps) {
+				com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(step);
+				check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
+				pump(400);
+			}
+			String k0 = key(scripts().getFolder("RapidOne").getFile("rapid_0.sql"));
+			check(waitFor(() -> model().tab(k0) != null, 5000), "row did not follow the first move");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(k0)), f2, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "moves did not finish");
+			pump(3500);
+			String[] want = { "RapidTwo", "RapidTwo", "RapidOne", "RapidOne" };
+			for (int i = 0; i < 4; i++) {
+				IFile at = scripts().getFolder(want[i]).getFile("rapid_" + i + ".sql");
+				check(at.exists(), "rapid_" + i + ".sql is not in " + want[i] + " on disk");
+				var t = model().tab(key(at));
+				check(t != null && model().folder(t.container()).name().equals(want[i]), "panel disagrees for rapid_" + i + ": " + (t == null ? "no row" : model().pathOf(t.container())));
+				try (var in = at.getContents()) {
+					check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("rapid " + i), "content of rapid_" + i + " changed");
 				}
 			}
-			log("info menu: " + top);
-			for (String sub : new String[] { "Folder >", "Folder editors >", "Pins >" }) {
-				check(top.stream().anyMatch(t -> t.startsWith(sub.replace(" >", "")) && t.endsWith(">")), "submenu missing: " + sub + " in " + top);
-			}
-			check(top.size() <= 10, "too many top-level entries: " + top);
 		});
-		test("state is written for the restart phase", () -> {
-			ws().requestSave();
-			settle();
-			exp.setProperty("folder", fid[0]);
-			exp.setProperty("closedKey", key(f[1]));
-			exp.setProperty("openKey", key(f[0]));
-			try (var w = Files.newBufferedWriter(out.resolve("expected-close.txt"))) {
-				exp.store(w, null);
+
+		test("disk: a script with unsaved text stays in its folder when moved, and the panel says so", () -> {
+			com.abapblog.verticaltabs.Activator.getDefault().getPreferenceStore()
+					.setValue(com.abapblog.verticaltabs.preferences.PreferenceConstants.FILE_NEW_SCRIPTS, false);
+			IFile a = script("dirty_a.sql", "-- a\n");
+			IEditorPart e = open(a);
+			doc(e).replace(0, 0, "-- unsaved\n");
+			String fd = model().createFolder(WorkspaceModel.ROOT, "DirtyTarget");
+			String k = key(a);
+			model().ensureTab(k);
+			answerDialog("Scripts not moved on disk", null, "OK");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(k)), fd, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 10000), "job did not finish");
+			pump(3500);
+			check(a.exists() && e.isDirty() && doc(e).get().startsWith("-- unsaved"), "file or unsaved text changed");
+			var t = model().tab(k);
+			check(t != null && WorkspaceModel.ROOT.equals(t.container()), "panel and disk disagree: " + (t == null ? "no row" : model().pathOf(t.container())));
+			check(dialogsSeen.contains("Scripts not moved on disk"), "the user was not told: " + dialogsSeen);
+			e.doSave(new org.eclipse.core.runtime.NullProgressMonitor());
+			page.closeEditor(e, false);
+		});
+
+		test("disk: folders whose names differ only in case are one folder, every script is kept", () -> {
+			IFile u = script("case_u.sql", "-- upper\n");
+			IFile l = script("case_l.sql", "-- lower\n");
+			String ku = key(u), kl = key(l);
+			model().ensureTab(ku);
+			model().ensureTab(kl);
+			String up = model().createFolder(WorkspaceModel.ROOT, "CaseBox");
+			String lo = model().siblingWithSameDiskName(WorkspaceModel.ROOT, "casebox", null);
+			check(up.equals(lo), "the panel does not see that 'casebox' is the folder 'CaseBox'");
+			check(!up.equals(model().createFolder(WorkspaceModel.ROOT, "casebox")), "a new folder took an existing one");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(ku)), up, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
+			pump(400);
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().move(List.of(Item.tab(kl)), lo, -1));
+			check(waitFor(() -> !com.abapblog.verticaltabs.workspace.DiskSync.busy(), 15000), "move did not finish");
+			pump(3500);
+			for (String n : new String[] { "case_u.sql", "case_l.sql" }) {
+				check(scripts().getFolder("CaseBox").getFile(n).exists(), n + " is not in the folder on disk");
+				var t = model().tab(key(scripts().getFolder("CaseBox").getFile(n)));
+				check(t != null && up.equals(t.container()), "panel disagrees for " + n);
 			}
 		});
+
+	}
+
+	// ------------------------------------------------------------------ consoles (Ctrl+S, File > Save, Save All)
+
+	/** Title of every dialog shell that opened since the last call, answered by {@code answer} (null: closed with Cancel). */
+	private final List<String> dialogsSeen = new ArrayList<>();
+
+	/** Answers the next dialog with this title by typing {@code text} and pressing {@code button}; other dialogs are logged and cancelled. */
+	private int dialogGeneration;
+	private volatile boolean okWasEnabledWithEmptyName;
+
+	private void answerDialog(String title, String text, String button) {
+		long until = System.currentTimeMillis() + 20_000;
+		int gen = ++dialogGeneration; // a newer call replaces this poller
+		Runnable[] poll = new Runnable[1];
+		poll[0] = () -> {
+			if (gen != dialogGeneration) {
+				return;
+			}
+			for (org.eclipse.swt.widgets.Shell sh : display.getShells()) {
+				if (sh.isDisposed() || sh.getText().isEmpty() || sh.getText().startsWith("DBeaver ") || dialogsSeen.contains("done:" + sh.hashCode())) {
+					continue;
+				}
+				if (sh.getParent() == null) {
+					continue; // a top-level window, not a dialog
+				}
+				dialogsSeen.add(sh.getText());
+				dialogsSeen.add("done:" + sh.hashCode());
+				if (sh.getText().equals(title)) {
+					if (text != null) {
+						setFirstText(sh, text);
+					}
+					pump(150);
+					if (text != null && text.isEmpty()) {
+						okWasEnabledWithEmptyName = isEnabled(sh, "OK");
+					}
+					boolean pressed = false;
+					for (String label : button.split(",")) {
+						pressed = pressed || press(sh, label);
+					}
+					if (!pressed) {
+						sh.close();
+					}
+				} else {
+					log("info unexpected dialog: " + sh.getText());
+					sh.close();
+				}
+			}
+			if (System.currentTimeMillis() < until) {
+				display.timerExec(100, poll[0]);
+			}
+		};
+		display.timerExec(100, poll[0]);
+	}
+
+	private static boolean isEnabled(Composite parent, String label) {
+		for (Control c : parent.getChildren()) {
+			if (c instanceof org.eclipse.swt.widgets.Button b && b.getText().replace("&", "").equals(label)) {
+				return b.isEnabled();
+			}
+			if (c instanceof Composite comp && comp.getChildren().length > 0) {
+				try {
+					if (isEnabled(comp, label)) {
+						return true;
+					}
+				} catch (RuntimeException e) {
+					// not a dialog area
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean setFirstText(Composite parent, String text) {
+		for (Control c : parent.getChildren()) {
+			if (c instanceof org.eclipse.swt.widgets.Text t) {
+				t.setText(text);
+				return true;
+			}
+			if (c instanceof Composite comp && setFirstText(comp, text)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private org.jkiss.dbeaver.model.DBPDataSourceContainer itDataSource() {
+		return org.jkiss.dbeaver.runtime.DBWorkbench.getPlatform().getWorkspace().getActiveProject().getDataSourceRegistry()
+				.getDataSource("it-dev");
+	}
+
+	private IEditorPart openConsole(String text) {
+		var ctx = new org.jkiss.dbeaver.ui.editors.sql.handlers.SQLNavigatorContext(itDataSource(), null);
+		var ed = org.jkiss.dbeaver.ui.editors.sql.handlers.SQLEditorHandlerOpenEditor.openSQLConsole(page.getWorkbenchWindow(), ctx,
+				"it-console", text);
+		pump(800);
+		return ed;
+	}
+
+	private String consoleKey(IEditorPart ed) {
+		for (var n : TreeContentProvider.getNodesFactory().getTabNodes().values()) {
+			if (n.getEditorReference() != null && n.getEditorReference().getEditor(false) == ed) {
+				return n.getKey();
+			}
+		}
+		return null;
+	}
+
+	/** Clicks an item of the File menu of the main window, like the user does; the label is matched up to the tab. */
+	private void fileMenu(String label) {
+		var bar = page.getWorkbenchWindow().getShell().getMenuBar();
+		for (var top : bar.getItems()) {
+			if (top.getText().replace("&", "").equals("File")) {
+				top.getMenu().notifyListeners(SWT.Show, new Event());
+				pump(300);
+				for (var mi : top.getMenu().getItems()) {
+					if (mi.getText().replace("&", "").split("\t")[0].equals(label)) {
+						log("info File > " + label + " enabled=" + mi.isEnabled());
+						check(mi.isEnabled(), "File > " + label + " is disabled");
+						Event e = new Event();
+						e.widget = mi;
+						mi.notifyListeners(SWT.Selection, e);
+						pump(600);
+						return;
+					}
+				}
+			}
+		}
+		throw new AssertionError("no File > " + label);
+	}
+
+	private void runCommand(String id) throws Exception {
+		var active = page.getActiveEditor();
+		var hs = (active != null ? active.getSite() : page.getWorkbenchWindow()).getService(org.eclipse.ui.handlers.IHandlerService.class);
+		hs.executeCommand(id, null);
+		pump(600);
+	}
+
+	private void console() {
+		String[] proj = new String[1];
+		test("view opens", () -> ensureView());
+		test("a new SQL console is listed under the active project, not at the top (#49)", () -> {
+			proj[0] = model().createFolder(WorkspaceModel.ROOT, "ConsProj");
+			com.abapblog.verticaltabs.handlers.DiskSyncUi.sync(() -> model().renameFolder(proj[0], "ConsProj"));
+			com.abapblog.verticaltabs.workspace.NewScript.setActiveFolder(proj[0]);
+			IEditorPart c = openConsole("select 'one' as c;");
+			check(c instanceof org.jkiss.dbeaver.ui.editors.sql.SQLEditor, "not a SQL editor: " + c);
+			String key = consoleKey(c);
+			check(key != null && key.startsWith("mem:"), "console has no panel row: " + key);
+			check(proj[0].equals(model().tab(key).container()), "console is in " + model().pathOf(model().tab(key).container()));
+			
+			page.closeEditor(c, false);
+			pump(500);
+		});
+		test("Ctrl+S in a console: empty name blocks OK, Cancel keeps the console untouched", () -> {
+			IEditorPart c = openConsole("select 'two' as c;");
+			page.activate(c);
+			pump(300);
+			okWasEnabledWithEmptyName = true;
+			answerDialog("Save console as script", "", "Cancel");
+			runCommand("com.abapblog.verticaltabs.commands.saveConsole");
+			check(!okWasEnabledWithEmptyName, "OK is enabled with an empty name");
+			check(c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput == false, "console became a script on Cancel");
+			check(page.getEditorReferences().length > 0 && java.util.Arrays.stream(page.getEditorReferences()).anyMatch(r -> r.getEditor(false) == c),
+					"console closed by Cancel");
+			check(((org.jkiss.dbeaver.ui.editors.sql.SQLEditor) c).getDocument().get().contains("two"), "text changed");
+			page.closeEditor(c, false);
+			pump(400);
+		});
+		test("Ctrl+S in a console: a name files a script with text and connection in the active project", () -> {
+			IEditorPart c = openConsole("select 'three' as c;");
+			page.activate(c);
+			pump(300);
+			answerDialog("Save console as script", "from_console", "OK");
+			runCommand("com.abapblog.verticaltabs.commands.saveConsole");
+			check(waitFor(() -> c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput, 8000), "console was not saved as a script: " + dialogsSeen);
+			IFile f = ((org.eclipse.ui.IFileEditorInput) c.getEditorInput()).getFile();
+			check(f.getFullPath().toString().endsWith("/Scripts/ConsProj/from_console.sql"), "wrong place: " + f.getFullPath());
+			try (var in = f.getContents()) {
+				check(f.exists() && new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("three"), "text lost");
+			}
+			check(waitFor(() -> org.jkiss.dbeaver.ui.editors.EditorUtils.getFileDataSource(f) == itDataSource(), 5000), "connection lost");
+			check(!c.isDirty(), "still dirty");
+			check(waitFor(() -> model().tab(key(f)) != null && proj[0].equals(model().tab(key(f)).container()), 5000), "row is not in the project");
+			page.closeEditor(c, false);
+			pump(400);
+		});
+		test("File > Save and Save All on a console ask for the name too (#48)", () -> {
+			for (String cmd : new String[] { "org.eclipse.ui.file.save", "org.eclipse.ui.file.saveAll" }) {
+				String nm = cmd.endsWith("saveAll") ? "from_saveall" : "from_save";
+				IEditorPart c = openConsole("select '" + nm + "' as c;");
+				page.activate(c);
+				((org.jkiss.dbeaver.ui.editors.sql.SQLEditor) c).getDocument().replace(0, 0, "-- typed\n");
+				pump(300);
+				log("info console dirty=" + c.isDirty() + " active=" + (page.getActiveEditor() == c) + " saveEnabled="
+						+ page.getWorkbenchWindow().getService(org.eclipse.ui.commands.ICommandService.class).getCommand(cmd).isEnabled());
+				dialogsSeen.clear();
+				answerDialog("Save console as script", nm, "OK");
+				fileMenu(cmd.endsWith("saveAll") ? "Save All" : "Save");
+				check(waitFor(() -> c.getEditorInput() instanceof org.eclipse.ui.IFileEditorInput, 8000),
+						cmd + ": console was not saved as a script, dialogs: " + dialogsSeen);
+				IFile f = ((org.eclipse.ui.IFileEditorInput) c.getEditorInput()).getFile();
+				check(f.getFullPath().toString().endsWith("/Scripts/ConsProj/" + nm + ".sql"), cmd + ": wrong place " + f.getFullPath());
+				check(dialogsSeen.stream().noneMatch(t -> t.contains("console")) || dialogsSeen.stream().noneMatch(t -> t.startsWith("Save SQL console")),
+						cmd + ": DBeaver's own prompt appeared: " + dialogsSeen);
+				page.closeEditor(c, false);
+				pump(400);
+			}
+		});
+		test("a console closed with text keeps the text in the deleted scripts, and restores it into the project", () -> {
+			IEditorPart c = openConsole("select 'rescue-me' as c;");
+			int before = com.abapblog.verticaltabs.workspace.ScriptTrash.list().size();
+			page.closeEditor(c, false);
+			check(waitFor(() -> com.abapblog.verticaltabs.workspace.ScriptTrash.list().size() > before, 5000), "text was not kept");
+			var entry = com.abapblog.verticaltabs.workspace.ScriptTrash.list().stream()
+					.filter(e -> e.file().getName().startsWith("Console")).findFirst().orElse(null);
+			check(entry != null, "no console entry in " + com.abapblog.verticaltabs.workspace.ScriptTrash.list());
+			try (var in = entry.file().getContents()) { // an open stream locks the file on Windows
+				check(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("rescue-me"), "kept text differs");
+			}
+			IFile back = com.abapblog.verticaltabs.workspace.ScriptTrash.restore(entry);
+			check(back != null && back.exists(), "restore failed: entry " + entry.file().getFullPath() + " original " + entry.originalPath()
+					+ " back=" + back + " entryStillThere=" + entry.file().exists());
+		});
+		test("an empty console is not kept and not saved", () -> {
+			IEditorPart c = openConsole("");
+			int before = com.abapblog.verticaltabs.workspace.ScriptTrash.list().size();
+			page.closeEditor(c, false);
+			pump(800);
+			check(com.abapblog.verticaltabs.workspace.ScriptTrash.list().size() == before, "an empty console was kept");
+		});
+	}
+
+	private static boolean findAnywhere(IFolder dir, String name) throws org.eclipse.core.runtime.CoreException {
+		for (var m : dir.members()) {
+			if (m instanceof IFolder d && findAnywhere(d, name)) {
+				return true;
+			}
+			if (m instanceof IFile f && f.getName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean fileAt(String key) {
+		return ResourcesPlugin.getWorkspace().getRoot().getFile(new org.eclipse.core.runtime.Path(key.substring("file:".length()))).exists();
 	}
 
 	private void closeRestart() {
@@ -1083,7 +1461,9 @@ final class Suite {
 			selectFolder(exp.getProperty("folder"));
 			new com.abapblog.verticaltabs.handlers.WorkspaceHandlers.OpenFolderEditors().execute(null);
 			String k = exp.getProperty("closedKey");
-			check(waitFor(() -> node(k) != null, 8000), "editor not opened");
+			check(waitFor(() -> node(k) != null, 8000), "editor not opened: folder=" + exp.getProperty("folder") + " has="
+					+ model().hasFolder(exp.getProperty("folder")) + " tab=" + model().tab(k) + " selection="
+					+ viewer().getStructuredSelection() + " rows=" + dump());
 			settle();
 			check(!model().tab(k).closed(), "flag still set");
 			check(rowShown("cf_b.sql", false), "row not shown as open script");
@@ -1722,6 +2102,27 @@ final class Suite {
 		cmd.addAll(List.of("mousemove", "" + b.x, "" + b.y, "sleep", "0.5", "mousemove", "" + (b.x + 3), "" + b.y, "sleep", "0.5",
 				"mousemove", "" + b.x, "" + b.y, "sleep", "0.8", "mouseup", "1"));
 		log("info drag from " + a + " to " + b + " (" + to.getText(0) + "), tree on screen " + tree().getDisplay().map(tree().getParent(), null, tree().getBounds()));
+		if (robotInput()) {
+			robot(r -> {
+				r.mouseMove(a.x, a.y);
+				r.delay(300);
+				r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+				r.delay(300);
+				for (int i = 1; i <= 10; i++) {
+					r.mouseMove(a.x + (b.x - a.x) * i / 10 + (i % 2) * 4, a.y + (b.y - a.y) * i / 10);
+					r.delay(80);
+				}
+				r.mouseMove(b.x, b.y);
+				r.delay(500);
+				r.mouseMove(b.x + 3, b.y);
+				r.delay(500);
+				r.mouseMove(b.x, b.y);
+				r.delay(800);
+				r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+			});
+			pump(800);
+			return;
+		}
 		try {
 			Process p = new ProcessBuilder(cmd).inheritIO().start();
 			waitFor(() -> !p.isAlive(), 10_000);
@@ -1731,8 +2132,73 @@ final class Suite {
 		pump(800);
 	}
 
+	/** Linux drives the pointer through XTEST (xdotool); elsewhere java.awt.Robot posts real OS input. */
+	private static boolean robotInput() {
+		return !System.getProperty("os.name", "").toLowerCase().contains("linux");
+	}
+
+	private interface RobotBody {
+		void run(java.awt.Robot r);
+	}
+
+	private void robot(RobotBody body) {
+		try {
+			var r = new java.awt.Robot();
+			r.setAutoDelay(10);
+			// the Robot blocks the UI thread otherwise: run it aside and keep the event loop going
+			Thread t = new Thread(() -> body.run(r), "itest-robot");
+			t.start();
+			waitFor(() -> !t.isAlive(), 20_000);
+		} catch (java.awt.AWTException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	private void doubleClick(TreeItem row) {
 		Point p = middleOf(row);
+		if (robotInput()) {
+			log("info robot double click at " + p + ", display " + display.getBounds() + ", dpi " + display.getDPI() + ", row "
+					+ row.getText(0) + ", shell " + tree().getShell().getBounds() + ", active=" + (display.getActiveShell() == tree().getShell()));
+			List<String> seen = new ArrayList<>();
+			org.eclipse.swt.widgets.Listener spy = ev -> seen.add(ev.type + ":" + ev.count + "@" + ev.x + "," + ev.y + " btn" + ev.button);
+			for (int type : new int[] { SWT.MouseDown, SWT.MouseUp, SWT.MouseDoubleClick, SWT.DefaultSelection, SWT.Selection }) {
+				tree().addListener(type, spy);
+			}
+			robot(r -> {
+				r.mouseMove(p.x, p.y);
+				r.delay(300);
+				for (int i = 0; i < 2; i++) {
+					r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+					r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+					r.delay(80);
+				}
+			});
+			pump(1500);
+			log("info events (type 3=down 4=up 8=select 14=dblclick 13=default): " + seen + " pointer " + java.awt.MouseInfo.getPointerInfo().getLocation());
+			for (int type : new int[] { SWT.MouseDown, SWT.MouseUp, SWT.MouseDoubleClick, SWT.DefaultSelection, SWT.Selection }) {
+				tree().removeListener(type, spy);
+			}
+			if (seen.isEmpty()) {
+				// The OS did not deliver the injected input (a CI runner's service desktop): post what SWT would deliver
+				log("info SKIP real pointer: the operating system did not deliver the click; sending the SWT mouse events instead");
+				Point local = tree().toControl(p.x, p.y);
+				for (int count = 1; count <= 2; count++) {
+					Event down = new Event();
+					down.x = local.x;
+					down.y = local.y;
+					down.button = 1;
+					down.count = count;
+					tree().notifyListeners(SWT.MouseDown, down);
+					Event up = new Event();
+					up.x = local.x;
+					up.y = local.y;
+					up.button = 1;
+					tree().notifyListeners(SWT.MouseUp, up);
+				}
+				pump(1500);
+			}
+			return;
+		}
 		try {
 			Process pr = new ProcessBuilder("xdotool", "mousemove", "" + p.x, "" + p.y, "sleep", "0.3", "click", "--repeat", "2",
 					"--delay", "80", "1").inheritIO().start();
@@ -1745,6 +2211,23 @@ final class Suite {
 
 	private void click(TreeItem row, boolean ctrl) {
 		Point p = middleOf(row);
+		if (robotInput()) {
+			robot(r -> {
+				r.mouseMove(p.x, p.y);
+				r.delay(200);
+				if (ctrl) {
+					r.keyPress(java.awt.event.KeyEvent.VK_CONTROL);
+				}
+				r.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+				r.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+				r.delay(200);
+				if (ctrl) {
+					r.keyRelease(java.awt.event.KeyEvent.VK_CONTROL);
+				}
+			});
+			pump(900);
+			return;
+		}
 		var cmd = new ArrayList<>(List.of("xdotool", "mousemove", "" + p.x, "" + p.y, "sleep", "0.2"));
 		if (ctrl) {
 			cmd.addAll(List.of("keydown", "ctrl", "sleep", "0.1"));

@@ -258,4 +258,33 @@ class WorkspaceModelTest {
 		assertTrue(back.tab(t("x").id()).archived());
 		assertFalse(back.setArchived(List.of(Item.folder("missing")), true));
 	}
+
+	@Test
+	void folderNamesAreUniqueByTheirDirectory() {
+		WorkspaceModel m = new WorkspaceModel();
+		String sales = m.createFolder(WorkspaceModel.ROOT, "Sales");
+		String second = m.createFolder(WorkspaceModel.ROOT, "sales");
+		assertNotEquals(sales, second, "a taken name never returns the existing folder");
+		assertEquals("sales (2)", m.folder(second).name(), "case only is the same directory: the new one is numbered");
+		assertEquals(sales, m.siblingWithSameDiskName(WorkspaceModel.ROOT, "SALES ", null));
+		String a = m.createFolder(WorkspaceModel.ROOT, "a:b");
+		assertEquals("a_b (2)", m.folder(m.createFolder(WorkspaceModel.ROOT, "a_b")).name(), "':' becomes '_' on disk");
+		assertNotNull(a);
+		String other = m.createFolder(WorkspaceModel.ROOT, "Other");
+		assertFalse(m.renameFolder(other, "SALES"), "rename into a taken name is refused");
+		assertTrue(m.renameFolder(sales, "SALES"), "a folder may change the case of its own name");
+		String nested = m.createFolder(sales, "Sales");
+		assertEquals("Sales", m.folder(nested).name(), "the same name one level down is another directory");
+	}
+
+	@Test
+	void numberingAFullLengthFolderNameTerminates() {
+		WorkspaceModel m = new WorkspaceModel();
+		String longName = "x".repeat(300);
+		String a = m.createFolder(WorkspaceModel.ROOT, longName);
+		String b = m.createFolder(WorkspaceModel.ROOT, longName);
+		assertNotEquals(a, b);
+		assertTrue(m.folder(b).name().endsWith(" (2)"));
+		assertTrue(m.folder(b).name().length() <= m.folder(a).name().length());
+	}
 }
